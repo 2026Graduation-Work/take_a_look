@@ -2,6 +2,10 @@ name: Chart dataset build
 
 # #486: 학습 데이터셋을 Actions에서 다시 만든다. 결과는 암호화해 하루만 보관하고 사람이 H:로 옮긴다.
 on:
+  # 임시: 브랜치 시험용 push 트리거, 머지 전에 삭제
+  push:
+    branches: [chart/dataset-build]
+    paths: [.github/workflows/chart-dataset.yml]
   workflow_dispatch:
     inputs:
       start_date:
@@ -20,9 +24,18 @@ on:
         description: "Dataset id and root folder name"
         required: true
         default: "actions_kospi_2025_trial"
+      kind_budget:
+        description: "KIND request cap per run (resume with the same run_name when exhausted)"
+        required: true
+        default: "3000"
+      resume_run_id:
+        description: "Earlier run id whose encrypted artifact to resume from (empty = new)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
+  actions: read # 재개할 때 이전 run의 아티팩트를 내려받는다
 
 # 같은 KRX 계정 중복 로그인(CD011)을 막기 위해 매일 서빙과 같은 그룹에서 차례로 돈다
 concurrency:
@@ -42,6 +55,8 @@ jobs:
       END: ${{ inputs.end_date || '2025-12-31' }}
       MARKETS: ${{ inputs.markets || 'KOSPI' }}
       RUN_NAME: ${{ inputs.run_name || 'actions_kospi_2025_trial' }}
+      KIND_BUDGET: ${{ inputs.kind_budget || '3000' }}
+      RESUME_RUN_ID: ${{ inputs.resume_run_id || '' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -51,7 +66,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: python -m pip install -r shared/requirements.txt
+        run: python -m pip install -r experiments/requirements.txt
 
       - name: Check inputs and secrets
         env:
@@ -60,6 +75,7 @@ jobs:
         run: |
           [[ "$START" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "$END" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "::error::bad date"; exit 1; }
           [[ "$RUN_NAME" =~ ^[a-z0-9_]+$ && "$MARKETS" =~ ^[A-Z,]+$ ]] || { echo "::error::bad run_name or markets"; exit 1; }
+          [[ "$KIND_BUDGET" =~ ^[0-9]+$ && "$RESUME_RUN_ID" =~ ^[0-9]*$ ]] || { echo "::error::bad kind_budget or resume_run_id"; exit 1; }
           [ -n "$KRX_ID" ] && [ -n "$KRX_PW" ] || { echo "::error::missing KRX secret"; exit 1; }
 
       - name: Write dataset config
@@ -76,6 +92,26 @@ jobs:
           yaml.safe_dump(config, open("workspace/dataset.yaml", "w"), sort_keys=False)
           PYTHON
 
+      # 이전 run의 원천 캐시와 root를 그대로 이어받아 같은 collect 명령으로 재개한다
+      - uses: actions/download-artifact@v7
+        if: ${{ env.RESUME_RUN_ID != '' }}
+        with:
+          name: ${{ env.RUN_NAME }}
+          run-id: ${{ env.RESUME_RUN_ID }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/resume
+
+      - name: Restore resumed run
+        if: ${{ env.RESUME_RUN_ID != '' }}
+        env:
+          KEY: ${{ secrets.DATASET_ARCHIVE_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::DATASET_ARCHIVE_KEY required to resume"; exit 1; }
+          mkdir -p workspace/experiments
+          printf '%s' "$KEY" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 -d "$RUNNER_TEMP/resume/$RUN_NAME.tar.gz.gpg" | tar -C workspace/experiments -xzf -
+          (cd workspace/experiments && sha256sum --quiet -c SHA256SUMS)
+          echo "restored $(wc -l < workspace/experiments/SHA256SUMS) files"
+
       # 종목별 수치가 공개 로그에 남지 않게 출력은 암호화되는 로그 파일로만 보낸다
       - name: Collect
         id: collect
@@ -85,7 +121,8 @@ jobs:
           KRX_PW: ${{ secrets.KRX_PW }}
         run: |
           start=$(date +%s)
-          python -u -m experiments.dataset.collect --config workspace/dataset.yaml --mode full > workspace/collect.log 2>&1 || status=$?
+          python -u -m experiments.dataset.collect --config workspace/dataset.yaml --mode full \
+            --source-root "workspace/experiments/sources/$RUN_NAME" --kind-request-budget "$KIND_BUDGET" > workspace/collect.log 2>&1 || status=$?
           echo "collect seconds: $(( $(date +%s) - start )), exit ${status:-0}, log lines $(wc -l < workspace/collect.log)"
           tail -n 3 workspace/collect.log | grep -oE "(Error|Exception)[A-Za-z]*" | head -3 || true
           exit ${status:-0}
@@ -106,11 +143,13 @@ jobs:
         env:
           KEY: ${{ secrets.DATASET_ARCHIVE_KEY }}
         run: |
-          root="workspace/experiments/datasets/$RUN_NAME"
-          mkdir -p "$root" && cp workspace/*.log workspace/dataset.yaml "$root"/ 2>/dev/null || true
-          (cd "$root" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
-          echo "files $(wc -l < "$root/SHA256SUMS"), size $(du -sh "$root" | cut -f1)"
-          tar -C workspace/experiments/datasets -czf "$RUNNER_TEMP/$RUN_NAME.tar.gz" "$RUN_NAME"
+          # 재개에 필요한 원천 캐시(장부 포함)와 데이터셋 root를 함께 묶는다
+          cd workspace/experiments
+          mkdir -p "datasets/$RUN_NAME" "sources/$RUN_NAME" logs
+          cp ../*.log ../dataset.yaml logs/ 2>/dev/null || true
+          find "datasets/$RUN_NAME" "sources/$RUN_NAME" logs -type f -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS
+          echo "files $(wc -l < SHA256SUMS), dataset $(du -sh "datasets/$RUN_NAME" | cut -f1), sources $(du -sh "sources/$RUN_NAME" | cut -f1)"
+          tar -czf "$RUNNER_TEMP/$RUN_NAME.tar.gz" SHA256SUMS "datasets/$RUN_NAME" "sources/$RUN_NAME" logs
           echo "tar.gz $(du -h "$RUNNER_TEMP/$RUN_NAME.tar.gz" | cut -f1)"
           # 키가 없으면 원자료를 공개 아티팩트로 올리지 않고 크기만 잰다
           if [ -z "$KEY" ]; then echo "::warning::DATASET_ARCHIVE_KEY missing; skipping upload"; exit 0; fi
