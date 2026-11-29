@@ -23,12 +23,6 @@ def tokenize(text: str) -> set[str]:
     return set(_TOKEN.findall(text or ""))
 
 
-def _jaccard(a: set[str], b: set[str]) -> float:
-    if not a or not b:
-        return 0.0
-    return len(a & b) / len(a | b)
-
-
 def _overlap(cur: set[str], prev: set[str]) -> float:
     """Tetlock의 '겹치는 단어 비율' — 현재 기사 기준 피복률.
 
@@ -61,18 +55,3 @@ def staleness_score(current: list[str], previous: list[str]) -> float:
     return round(sum(scores) / len(scores), 4)
 
 
-def pairwise_max_similarity(current: list[str], previous: list[str]) -> float:
-    """가장 유사한 개별 기사와의 Jaccard 최대값.
-
-    staleness_score가 어휘 전체 대비 평균이라면 이건 '단 한 건이라도 거의 같은
-    기사가 있었나'를 본다.
-    """
-    if not current or not previous:
-        return 0.0
-    prev_toks = [tokenize(t) for t in previous]
-    best = 0.0
-    for c in current:
-        ct = tokenize(c)
-        for p in prev_toks:
-            best = max(best, _jaccard(ct, p))
-    return round(best, 4)

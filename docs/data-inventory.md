@@ -196,9 +196,7 @@
 
 | 함수 | 위치 | 하는 일 | 이어지는 산출물 | 화면 |
 |---|---|---|---|---|
-| `collect_news` | `backend/analysis/text/value_pipeline/collectors.py:58` | BigKinds 워크북이 그 날짜를 덮지 않으면 네이버로 폴백(`:100-110`) | 일별 `ValueSignal` JSON의 뉴스 피처. `news_source`가 `naver_api`/`naver`로 기록됨 | 없음 |
-| `_fetch_naver_news_api` | `collectors.py:168` | `openapi.naver.com/v1/search/news.json` 호출(`NAVER_CLIENT_ID`/`SECRET`가 있을 때) | 위 JSON의 감성 점수(KR-FinBERT = AI 입력), 핵심 사건(Gemini LLM = AI 입력), `key_events` 문장(= 저장) | 없음 |
-| `_crawl_naver_news` | `collectors.py:216` | `search.naver.com` 검색 결과 페이지 크롤링(키가 없을 때) | 위와 같음 | 없음 |
+| `collect_news` | `backend/analysis/text/value_pipeline/collectors.py` | BigKinds 워크북이 그 날짜를 덮지 않으면 NewsAPI.ai, 그것도 없으면 예시 파일로 폴백. 네이버 폴백은 이미 빠졌고, 남아 있던 네이버 호출 함수 두 개는 2026-11-29 ponytail 점검에서 삭제 | 일별 `ValueSignal` JSON의 뉴스 피처 | 없음 |
 | LLM 캐시 | `backend/analysis/text/value_pipeline/llm.py:37` `llm_cache/` | LLM 응답을 파일로 동결 | 네이버 기사로 만든 요약이 디스크에 남음 | 없음 |
 
 - 경로가 열리는 조건: BigKinds 워크북이 없는 날짜. 배치(`value_pipeline/batch.py`)도 같은 `collect_news`를 쓴다.

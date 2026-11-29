@@ -7,11 +7,8 @@ FinancialsUnavailableError로 중단한다 — 결측을 중립값으로 메워 
 from __future__ import annotations
 
 import datetime as dt
-import html
 import json
-import re
 import warnings
-from email.utils import parsedate_to_datetime
 from functools import lru_cache
 from pathlib import Path
 
@@ -163,89 +160,6 @@ def collect_prior_news(
         if len(out) >= count:
             break
     return out[:count]
-
-
-def _strip_tags(s: str) -> str:
-    """네이버 API 제목/요약의 <b> 태그·HTML 엔티티 제거."""
-    return html.unescape(re.sub(r"<[^>]+>", "", s or "")).strip()
-
-
-def _fetch_naver_news_api(query: str, date: str, limit: int = 10) -> list[dict]:
-    """네이버 검색 OpenAPI로 해당 날짜 상위 limit건 수집.
-
-    API는 기간 필터를 지원하지 않으므로 sort=date(최신순)로 페이지를 넘기며
-    pubDate가 해당 날짜인 기사만 모으고, 해당 날짜보다 과거가 되면 중단한다.
-    (주의: API는 최근 1,000건까지만 반환 → 너무 오래된 날짜는 도달 못 할 수 있음.)
-    """
-    import requests
-
-    headers = {
-        "X-Naver-Client-Id": SETTINGS.naver_client_id,
-        "X-Naver-Client-Secret": SETTINGS.naver_client_secret,
-    }
-    items: list[dict] = []
-    for start in range(1, 1001, 100):  # 최대 1,000건(100건 × 10페이지)
-        r = requests.get(
-            "https://openapi.naver.com/v1/search/news.json",
-            params={"query": query, "display": 100, "start": start, "sort": "date"},
-            headers=headers,
-            timeout=10,
-        )
-        r.raise_for_status()
-        arr = r.json().get("items", [])
-        if not arr:
-            break
-        page_days: list[str] = []
-        for it in arr:
-            try:
-                day = parsedate_to_datetime(it["pubDate"]).date().isoformat()
-            except Exception:
-                continue
-            page_days.append(day)
-            if day == date:
-                items.append({
-                    "title": _strip_tags(it.get("title", "")),
-                    "summary": _strip_tags(it.get("description", "")),
-                    "url": it.get("originallink") or it.get("link", ""),
-                    "press": "", "date": date,
-                })
-                if len(items) >= limit:
-                    return items
-        if page_days and all(d < date for d in page_days):
-            break
-    if not items:
-        raise RuntimeError("OpenAPI: 해당 날짜 뉴스 없음")
-    return items
-
-
-def _crawl_naver_news(query: str, date: str, limit: int = 10) -> list[dict]:
-    """네이버 뉴스 검색을 해당 날짜 1일로 기간 지정(pd=3, ds=de)해 상위 10건 제목 수집."""
-    import requests
-    from bs4 import BeautifulSoup
-
-    d_dot = date.replace("-", ".")
-    d_num = date.replace("-", "")
-    r = requests.get(
-        "https://search.naver.com/search.naver",
-        params={
-            "where": "news", "query": query, "sort": "1",
-            "pd": "3", "ds": d_dot, "de": d_dot,
-            "nso": f"so:r,p:from{d_num}to{d_num},a:all",
-        },
-        headers={"User-Agent": "Mozilla/5.0"},
-        timeout=10,
-    )
-    r.raise_for_status()
-    soup = BeautifulSoup(r.text, "html.parser")
-    items: list[dict] = []
-    for a in soup.select("a.news_tit")[:limit]:
-        title = a.get("title") or a.get_text(strip=True)
-        if title:
-            items.append({"title": title, "summary": "", "url": a.get("href"),
-                          "press": "", "date": date})
-    if not items:
-        raise RuntimeError("해당 날짜 뉴스 없음/파싱 실패 (마크업 변경 가능)")
-    return items
 
 
 def collect_financials(ticker: str, date: str) -> tuple[dict, str]:
