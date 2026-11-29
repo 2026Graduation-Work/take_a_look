@@ -472,10 +472,6 @@ def cache_dir(anchor_file: str, *, create: bool = True) -> str:
     return path
 
 
-def model_cache_dir(anchor_file: str) -> str:
-    return os.path.join(experiments_dir(anchor_file), "..", "workspace", "experiments", "cache", "training", "models")
-
-
 def cache_slot(base, valid):
     base = path = Path(base)
     for attempt in count(1):

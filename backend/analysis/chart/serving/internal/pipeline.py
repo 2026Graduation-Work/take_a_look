@@ -325,31 +325,6 @@ def require_local_url(url):
         raise ValueError("local_preview requires a loopback HTTP Supabase URL")
 
 
-def load_cached_input(data_root, code, requested_date=None):
-    if not re.fullmatch(r"[0-9A-Z]{6}", code):
-        raise ValueError("Stock code must have six uppercase alphanumeric characters")
-    path = data_root / "raw" / f"{code}.parquet"
-    raw = pd.read_parquet(path)
-    processed = pd.read_parquet(data_root / "processed" / f"{code}.parquet")
-    raw["Date"] = pd.to_datetime(raw["Date"])
-    processed["Date"] = pd.to_datetime(processed["Date"])
-    if raw.Date.isna().any() or raw.Date.duplicated().any():
-        raise ValueError("Cached dates are missing or duplicated")
-    raw = raw.sort_values("Date")
-    as_of = pd.Timestamp(requested_date if requested_date else processed.Date.max())
-    if as_of > raw.Date.max() or as_of not in set(raw.Date) or as_of not in set(processed.Date):
-        raise ValueError("Requested date is absent from cached prices or legacy features")
-    start = pd.Timestamp(as_of.date() - timedelta(days=240))
-    raw = raw.loc[raw.Date.between(start, as_of)].reset_index(drop=True)
-    if len(raw) < 100:
-        raise ValueError("Cached price window is too short")
-    name = str(raw.iloc[-1]["Name"])
-    current = processed.loc[processed.Date.eq(as_of)].copy()
-    if len(current) != 1 or not pd.notna(current.iloc[0].Sigma):
-        raise ValueError("No complete legacy feature row on cached date")
-    return as_of.date().isoformat(), name, raw, current
-
-
 def run_preview(args):
     if not re.fullmatch(r"[0-9A-Z]{6}", args.code):
         raise ValueError("Invalid stock code")
