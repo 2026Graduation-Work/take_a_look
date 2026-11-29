@@ -101,17 +101,25 @@
   --font-sans: var(--font-pretendard), Pretendard, -apple-system, "Malgun Gothic", sans-serif;
 }
 
+/* 유리 면이 비칠 바탕: 브랜드 초록과 옅은 파랑 빛 두 점(11/28 사용자 요청, 글래스모피즘 적극 적용).
+   background-attachment: fixed는 모바일에서 스크롤마다 화면 전체를 다시 그리고 iOS에서는 무시돼 고정 층으로 둔다 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(56rem 36rem at 8% -8%, rgb(18 69 50 / 0.18), transparent 62%),
+    radial-gradient(48rem 36rem at 100% 24%, rgb(70 110 200 / 0.14), transparent 60%),
+    radial-gradient(40rem 32rem at 30% 100%, rgb(18 69 50 / 0.10), transparent 60%);
+}
+
 /* 요소 기본값은 base 층에 둔다 — 층 밖에 두면 components·utilities보다 우선해 버튼 글자색을 덮는다 */
 @layer base {
 body {
   touch-action: manipulation; /* 더블탭 확대 대기 없이 바로 눌림(핀치 확대는 그대로) */
   background-color: var(--color-page);
-  /* 유리 면이 비칠 바탕: 브랜드 초록과 옅은 파랑 빛 두 점(11/28 사용자 요청, 글래스모피즘 적극 적용) */
-  background-image:
-    radial-gradient(56rem 36rem at 8% -8%, rgb(18 69 50 / 0.18), transparent 62%),
-    radial-gradient(48rem 36rem at 100% 24%, rgb(70 110 200 / 0.14), transparent 60%),
-    radial-gradient(40rem 32rem at 30% 100%, rgb(18 69 50 / 0.10), transparent 60%);
-  background-attachment: fixed;
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: var(--text-sm);
@@ -151,6 +159,11 @@ a:hover {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
+}
+
+/* 단계 전환 때 스크린리더 위치만 옮기려고 포커스를 준 제목은 누를 수 없으니 테두리를 그리지 않는다 */
+:is(h1, h2, h3, legend, [data-question-heading])[tabindex="-1"]:focus-visible {
+  outline: none;
 }
 
 ::placeholder {
