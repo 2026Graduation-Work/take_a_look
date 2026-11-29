@@ -3,21 +3,6 @@
 import type { ContributionSignalInput } from "./index";
 import { SUPPLY_SNAPSHOT } from "./demo-snapshot.ts";
 
-// ponytail: 평일 휴장일은 예시 수급 구간(2025-12 20영업일)에 걸린 날만 둔다.
-const KRX_WEEKDAY_HOLIDAYS = new Set(["2025-12-25"]);
-
-export function businessDaysEndingAt(end: string, count: number): string[] {
-  const days: string[] = [];
-  const cursor = new Date(`${end}T00:00:00Z`);
-  while (days.length < count) {
-    const date = cursor.toISOString().slice(0, 10);
-    const weekday = cursor.getUTCDay();
-    if (weekday !== 0 && weekday !== 6 && !KRX_WEEKDAY_HOLIDAYS.has(date)) days.unshift(date);
-    cursor.setUTCDate(cursor.getUTCDate() - 1);
-  }
-  return days;
-}
-
 // 원점수 weight는 부호 없는 크기. provider가 합 100으로 정규화한다.
 // direction은 그 근거가 신호를 어느 쪽으로 밀었는지(+1 오르는 쪽, -1 내리는 쪽)다.
 const flowDirection = (code: string, key: "foreign" | "institution"): 1 | -1 =>

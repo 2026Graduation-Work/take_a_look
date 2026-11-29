@@ -105,8 +105,6 @@ export function riskLevel(grade: RiskGrade): { word: RiskLevel; filled: number }
   };
 }
 
-export const STYLE_TYPE_BASIS = "보유 기간, 손실을 견디는 정도, 종목을 모아 담는 성향을 종합하면";
-
 export const FEW_ARTICLES = 3;
 
 export const SIGNAL_WORD = { up: "상승", flat: "중립", down: "하락" } as const;
@@ -119,8 +117,6 @@ export type SignalHorizon = keyof typeof HORIZON_AHEAD;
 export const SHORT_HORIZON_NOTE = "1주는 짧은 흔들림에 더 민감하고, 기본은 4주예요.";
 export const HORIZON_WHY = `1주 모델은 짧게 사고파는 성향, 4주 모델은 오래 들고 가는 성향에 맞춰 따로 학습했어요. ${SHORT_HORIZON_NOTE}`;
 export const HORIZON_GUIDE = "모델은 두 개예요. 1주(5거래일) 모델은 짧게 사고파는 성향, 4주(20거래일) 모델은 오래 들고 가는 성향에 맞춰 따로 학습했어요. 두 모델 모두 2019~2025년 연도별 비교 실험에서 같은 방식으로 평가했고, 결과는 모델 성적표에 있어요.";
-
-export const STYLE_TYPE_SOURCE = "분류 참고: Pompian의 행동재무학 연구";
 
 export const DISCLOSURE_KIND: Record<string, { label: string }> = {
   market_action: { label: "거래소 투자 주의" },
@@ -146,13 +142,7 @@ export const DISCLOSURE_KIND: Record<string, { label: string }> = {
 
 export const CONTEXTUAL_LIVE_NEWS_CODES = new Set(["005930", "005380", "035720", "035420", "068270", "247540"]);
 export const LIVE_NEWS_SCOPE = "기업 소식과 관련 산업과 시장 뉴스를 함께 반영해요.";
-export const PRICE_CONTEXT_CAPTION = "뉴스 분위기와 함께 보는 주가 흐름";
-
 const signedScore = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(2)}`;
-
-export function typeRule(composite: number): string {
-  return `투자 유형 점수 ${signedScore(composite)}(범위 −1~+1)를 −0.5, 0, +0.5에서 네 유형으로 나눴어요.`;
-}
 
 export const AXIS_STAGE_RULE = "설문 답은 축마다 −1~+1 점수예요. −0.6, −0.2, +0.2, +0.6에서 다섯 칸으로 나눠 보여 줘요.";
 
