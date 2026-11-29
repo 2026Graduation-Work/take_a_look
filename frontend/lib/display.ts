@@ -1,6 +1,5 @@
 import { SIGNAL_WORD, type SignalWord } from "./copy-glossary.ts";
 import type {
-  HorizonDirection,
   MarketCondition,
   RiskFlag,
   SignalLight,
@@ -53,12 +52,6 @@ export const RISK_FLAG_LABEL: Record<RiskFlag, string> = {
   penny_stock: "저가주",
   high_volatility: "고변동성",
   preferred_stock: "우선주",
-};
-
-export const HORIZON_META: Record<HorizonDirection, { arrow: string; ink: string }> = {
-  up: { arrow: "↑", ink: "var(--color-sig-p)" },
-  flat: { arrow: "→", ink: "var(--color-muted)" },
-  down: { arrow: "↓", ink: "var(--color-sig-ng)" },
 };
 
 export const MARKET_CONDITION_META: Record<
