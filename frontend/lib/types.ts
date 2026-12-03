@@ -101,6 +101,15 @@ export interface MarketIndexQuote {
   changePercent: number;
 }
 
+export interface MarketFxQuote {
+  symbol: "USD/KRW";
+  value: number;
+  unit: "KRW_PER_USD";
+  asOf: string;
+  source: "ecos";
+  series: "731Y001/0000001";
+}
+
 export interface MarketStatus {
   date: string; // ISO date (YYYY-MM-DD)
   provenance: DataProvenance;
@@ -108,6 +117,7 @@ export interface MarketStatus {
   volatilityScore: number; // 0~100
   volumeScore: number; // 0~100
   indexQuotes: MarketIndexQuote[];
+  usdKrw?: MarketFxQuote;
 }
 
 export type InvestmentHorizon = "short" | "mid" | "long";

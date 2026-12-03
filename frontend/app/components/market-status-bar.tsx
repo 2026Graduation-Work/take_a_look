@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { changeMeta, formatSignedPercent, MARKET_CONDITION_META } from "@/lib/display";
-import { loadLatestMarketStatus, staleLabel } from "@/lib/market-status";
+import { loadLatestMarketStatus, marketFxDisplay, staleLabel } from "@/lib/market-status";
 import MarketDetail from "./market-detail";
+import { useOnboarding } from "./onboarding-provider";
 import type { MarketIndexQuote, MarketStatus } from "@/lib/types";
 
 const SHOWN = new Set(["KOSPI", "KOSDAQ"]);
@@ -55,6 +56,8 @@ export function useMarketStatus(snapshot: MarketStatus): MarketStatus {
 
 export default function MarketStatusBar({ status: snapshot }: { status: MarketStatus }) {
   const status = useMarketStatus(snapshot);
+  const { state } = useOnboarding();
+  const fx = state.status === "ready" && state.mode === "demo" ? marketFxDisplay(status.usdKrw) : null;
   const stale = staleLabel(status.date);
   const meta = MARKET_CONDITION_META[status.condition];
   const real = status.provenance.kind === "real";
@@ -73,6 +76,30 @@ export default function MarketStatusBar({ status: snapshot }: { status: MarketSt
           <span className="text-xs text-muted">지수 데이터가 아직 없어요.</span>
         )}
         {stale && <strong className="flex-none text-xs font-semibold text-ink">{stale}</strong>}
+        {fx && (
+          <div className="basis-full sm:basis-auto">
+            {fx.detail ? (
+              <MarketDetail
+                className="w-fit"
+                title="원/달러 설명"
+                label={
+                  <>
+                    <span className="text-muted">원/달러</span>{" "}
+                    <span className="ml-2 text-sm font-medium tabular-nums">{fx.value}</span>
+                    <span aria-hidden className="ml-1 text-muted">ⓘ</span>{" "}
+                    <span className="sr-only">설명 보기</span>
+                  </>
+                }
+              >
+                <p className="m-0">1달러당 원화 금액이에요.</p>
+                <p className="m-0 mt-2 text-muted tabular-nums">예시 기준일 {fx.detail.date}</p>
+                <p className="m-0 mt-1 text-muted">가정한 출처 {fx.detail.source}</p>
+              </MarketDetail>
+            ) : (
+              <span className="text-xs text-muted">원/달러 {fx.value}</span>
+            )}
+          </div>
+        )}
         {real ? (
           <MarketDetail
             label={
@@ -90,7 +117,7 @@ export default function MarketStatusBar({ status: snapshot }: { status: MarketSt
             <p className="m-0 mt-1">최근 20거래일 평균 거래대금이 지난 1년 중 아래에서 {status.volumeScore}% 위치예요.</p>
             <p className="m-0 mt-2 text-muted">{meta.comment}.</p>
             {/* 연도까지 보인다: 스냅샷이 오래되면 "12.30"만으로는 오늘 값처럼 읽힌다 */}
-            <p className="m-0 mt-2 text-muted tabular-nums">시세 {date} 종가 기준, 실시간 아님</p>
+            <p className="m-0 mt-2 text-muted tabular-nums">{fx ? "지수 " : ""}시세 {date} 종가 기준, 실시간 아님</p>
           </MarketDetail>
         ) : (
           <span className="flex-none text-xs text-muted tabular-nums lg:ml-auto">예시 데이터, {date} 기준</span>

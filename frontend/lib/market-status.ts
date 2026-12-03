@@ -1,6 +1,6 @@
 import { kstDay } from "./display.ts";
 import { getSupabaseClient } from "./supabase.ts";
-import type { MarketCondition, MarketIndexQuote, MarketStatus } from "./types";
+import type { MarketCondition, MarketFxQuote, MarketIndexQuote, MarketStatus } from "./types";
 
 interface MarketStatusRow {
   status_date: string;
@@ -60,4 +60,15 @@ export function staleLabel(date: string, now: number = Date.now()): string | nul
 
 export function showLocalAsOf(date: string | undefined, marketAsOf: string, now: number = Date.now()): boolean {
   return Boolean(date && (date !== marketAsOf || staleLabel(date, now)));
+}
+
+export function marketFxDisplay(quote: MarketFxQuote | undefined) {
+  if (!quote) return { value: "자료 없음", detail: null };
+  return {
+    value: `${quote.value.toLocaleString("ko-KR", { maximumFractionDigits: 1 })}원`,
+    detail: {
+      date: quote.asOf.replaceAll("-", "."),
+      source: "한국은행 ECOS 매매기준율",
+    },
+  };
 }
