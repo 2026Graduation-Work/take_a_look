@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import type { SavedHolding } from "../../lib/save-holdings";
 import { finishDemo } from "./demo-steps";
 import { mockSupabaseAuth } from "./supabase-mock";
 
@@ -17,34 +18,56 @@ const AS_OF = "2026-11-30";
 const concentration = (page: Page) => page.getByRole("region", { name: TITLE });
 const weights = (page: Page) => concentration(page).getByRole("list", { name: "종목별 비중" }).getByRole("listitem");
 
-async function mockMarketData(page: Page, codes: () => string[]) {
+function filterCodes(query: URLSearchParams, column: string) {
+  return query.get(column)?.match(/^in\.\((.*)\)$/)?.[1].split(",") ?? [];
+}
+
+async function mockMarketData(page: Page, pricedCodes: () => string[], withoutSignal?: string) {
   await page.route("**/rest/v1/stocks?*", (route) => {
     const query = new URL(route.request().url()).searchParams;
-    if (query.get("select") === "code,market,volatility_annual") return route.fulfill({ json: STOCKS });
-    return route.fallback();
+    const columns = new Set(query.get("select")?.split(","));
+    if (!["code", "market", "volatility_annual"].every((column) => columns.has(column))) return route.fallback();
+    const codes = filterCodes(query, "code");
+    return route.fulfill({ json: STOCKS.filter(({ code }) => codes.includes(code)) });
   });
   await page.route("**/rest/v1/latest_chart_signal_snapshots?*", (route) => {
     const query = new URL(route.request().url()).searchParams;
-    if (!query.get("select")?.includes("close:payload->inference->close")) return route.fallback();
-    return route.fulfill({ json: codes().map((code) => ({
-      stock_code: code, close: 100_000, as_of: AS_OF, status: "available",
-      scores: { up: 0.7, neutral: 0.2, down: 0.1 },
-    })) });
+    const select = query.get("select") ?? "";
+    if (!select.includes("close:payload->")) return route.fallback();
+    const priced = new Set(pricedCodes());
+    const usesHistory = select.includes("close:payload->prices->history->-1->close");
+    return route.fulfill({ json: filterCodes(query, "stock_code").map((code) => {
+      const price = priced.has(code) ? { close: 100_000, date: code === withoutSignal ? "2026-11-27" : AS_OF } : null;
+      const scores = price && code !== withoutSignal ? { up: 0.7, neutral: 0.2, down: 0.1 } : null;
+      return {
+        stock_code: code,
+        close: usesHistory || scores ? price?.close ?? null : null,
+        price_date: select.includes("price_date:payload->prices->history->-1->>date") ? price?.date ?? null : null,
+        as_of: AS_OF,
+        status: scores ? "available" : "unavailable",
+        scores,
+      };
+    }) });
   });
 }
 
-async function openDemoWithHoldings(page: Page, quantities: number[], styleAxes = true) {
-  const holdings = quantities.map((quantity, index) => {
+function sampleHoldings(quantities: number[]): SavedHolding[] {
+  return quantities.map((quantity, index) => {
     const { code, name } = STOCKS[index];
     return { code, name, quantity, avgBuyPrice: 400_000 };
   });
+}
+
+async function openDemoWithHoldings(page: Page, holdings: SavedHolding[], styleAxes = true) {
   const profile = styleAxes ? PROFILE : { ...PROFILE, style_axes: undefined };
   await page.addInitScript(({ holdings, profile }) => {
     window.localStorage.setItem("takealook.demo-session.v1", JSON.stringify({
       userId: "demo_concentration", displayName: "보유 비중 확인", signedInAt: new Date().toISOString(),
     }));
     window.localStorage.setItem("takealook.ips-profile.v1", JSON.stringify(profile));
-    window.localStorage.setItem("takealook.holdings.v1", JSON.stringify(holdings));
+    if (window.localStorage.getItem("takealook.holdings.v1") === null) {
+      window.localStorage.setItem("takealook.holdings.v1", JSON.stringify(holdings));
+    }
   }, { holdings, profile });
   await page.goto("/portfolio");
 }
@@ -81,7 +104,7 @@ test("F1 로그인: 5종목의 평가금액 비중, 실질 종목 수, 시장·�
   await expect(concentration(page)).toContainText(/코스피\s*64%.*코스닥\s*36%/);
   await expect(concentration(page)).toContainText(/25% 미만\s*48%.*25% 이상 60% 미만\s*36%.*60% 이상\s*16%/);
   await expect(concentration(page)).toContainText("종가 기준일 2026.11.30");
-  await expect(concentration(page)).toContainText("게시된 모델 신호의 종가, 종목 마스터");
+  await expect(concentration(page)).toContainText("게시된 KRX 수정종가, 종목 마스터");
   await expect(concentration(page)).toContainText(/설문에서는 .*지금은 상위 2종목이 64%예요/);
 
   await concentration(page).getByRole("button", { name: "실질 종목 수 설명 보기" }).press("Enter");
@@ -93,7 +116,7 @@ test("F1 로그인: 5종목의 평가금액 비중, 실질 종목 수, 시장·�
 
 test("F2·F4 데모: 보유 한 종목의 실질 종목 수는 1이고 예전 설문 없이도 비중을 읽는다", async ({ page }) => {
   await mockMarketData(page, () => [STOCKS[0].code]);
-  await openDemoWithHoldings(page, [3], false);
+  await openDemoWithHoldings(page, sampleHoldings([3]), false);
   await expect(concentration(page)).toContainText("한 종목만 있어요.");
   await expect(concentration(page)).toContainText(/실질 종목 수.*1종목/);
   await expect(weights(page)).toHaveText([/삼성전자.*100%/]);
@@ -103,7 +126,7 @@ test("F2·F4 데모: 보유 한 종목의 실질 종목 수는 1이고 예전 �
 test("F3·F4 데모: 종가가 없는 보유를 분모에서 빼고 설문 답이 없으면 비교만 숨긴다", async ({ page }) => {
   let pricedCodes = STOCKS.slice(0, 2).map(({ code }) => code);
   await mockMarketData(page, () => pricedCodes);
-  await openDemoWithHoldings(page, [6, 4, 25], false);
+  await openDemoWithHoldings(page, sampleHoldings([6, 4, 25]), false);
   await expect(weights(page)).toHaveText([/삼성전자.*60%/, /에코프로비엠.*40%/]);
   await expect(concentration(page)).toContainText(/상위 2종목 합\s*100%/);
   await expect(concentration(page)).toContainText(/실질 종목 수.*1\.9종목/);
@@ -118,9 +141,52 @@ test("F3·F4 데모: 종가가 없는 보유를 분모에서 빼고 설문 답�
   await expect(concentration(page).getByText("실질 종목 수", { exact: true })).toHaveCount(0);
 });
 
+test("모델 신호가 없어도 게시된 종가와 날짜를 보유 비중에 반영한다", async ({ page }) => {
+  const codes = STOCKS.slice(0, 2).map(({ code }) => code);
+  await mockMarketData(page, () => codes, codes[1]);
+  await openDemoWithHoldings(page, sampleHoldings([6, 4]));
+
+  await expect(weights(page)).toHaveText([/삼성전자.*60%/, /에코프로비엠.*40%/]);
+  await expect(concentration(page)).toContainText(/실질 종목 수.*1\.9종목/);
+  await expect(concentration(page)).toContainText("종가 기준일 2026.11.27~2026.11.30");
+  await expect(concentration(page).getByText(/종목은 계산에서 뺐어요/)).toHaveCount(0);
+  const tiles = page.getByRole("list", { name: "보유 종목별 오늘 모델 신호" }).getByRole("listitem");
+  await expect(tiles).toHaveCount(1);
+  await expect(tiles.first()).toHaveAccessibleName(/삼성전자/);
+});
+
+test("같은 코드로 저장된 두 행을 보존하고 사용자가 정리해 저장할 때까지 비중을 표시하지 않는다", async ({ page }) => {
+  const [samsung, ecopro] = sampleHoldings([6, 4]);
+  await mockMarketData(page, () => [samsung.code, ecopro.code]);
+  await openDemoWithHoldings(page, [samsung, { ...samsung, quantity: 2, avgBuyPrice: 200_000 }, ecopro]);
+
+  const rows = page.getByRole("list", { name: "넣은 종목" }).getByRole("listitem");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0).getByLabel("삼성전자 수량")).toHaveValue("6");
+  await expect(rows.nth(1).getByLabel("삼성전자 수량")).toHaveValue("2");
+  await expect(rows.nth(1).getByLabel("삼성전자 평균 매입가")).toHaveValue("200,000");
+  await expect(concentration(page)).toContainText("같은 종목이 여러 번 저장됐어요.");
+  await expect(weights(page)).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "보유 종목별 오늘 모델 신호" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "넣은 종목 2개" })).toBeVisible();
+
+  await rows.nth(1).getByLabel("삼성전자 수량").fill("006");
+  await expect(rows.nth(0).getByLabel("삼성전자 수량")).toHaveValue("6");
+  await rows.nth(0).getByRole("button", { name: "삼성전자 삭제" }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).getByLabel("삼성전자 수량")).toHaveValue("006");
+  await expect(rows.nth(0).getByLabel("삼성전자 평균 매입가")).toHaveValue("200,000");
+  await expect(weights(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(weights(page)).toHaveText([/삼성전자.*60%/, /에코프로비엠.*40%/]);
+  await page.reload();
+  await expect(rows.nth(0).getByLabel("삼성전자 수량")).toHaveValue("6");
+  await expect(weights(page)).toHaveText([/삼성전자.*60%/, /에코프로비엠.*40%/]);
+});
+
 test("데모: 이전에 저장한 0주가 섞여 있으면 비중을 안내하고 수량을 고쳐 저장할 수 있다", async ({ page }) => {
   await mockMarketData(page, () => STOCKS.slice(0, 2).map(({ code }) => code));
-  await openDemoWithHoldings(page, [0, 1]);
+  await openDemoWithHoldings(page, sampleHoldings([0, 1]));
   await expect(concentration(page)).toContainText("저장된 보유 수량을 확인할 수 없어 비중을 계산할 수 없어요.");
   await expect(weights(page)).toHaveCount(0);
   await page.getByLabel("삼성전자 수량", { exact: true }).fill("1");
