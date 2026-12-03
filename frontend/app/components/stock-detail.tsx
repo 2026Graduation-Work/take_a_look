@@ -10,6 +10,7 @@ import { NewsSentimentPanel } from "./insight-news";
 import { SupplyPanel } from "./insight-supply";
 import StockMarks from "./stock-marks";
 import Segmented from "./segmented";
+import { Stat, StatRow } from "./stat";
 import MarketDetail from "./market-detail";
 import { useEvidenceReading } from "./reading-controls";
 import { READING_TAB_LABELS as TAB_LABELS, readingSteps, type ReadingTab } from "@/lib/evidence-reading";
@@ -17,7 +18,6 @@ import { SUMMARY_SCALE, stageIndex, stageWord } from "@/lib/profiling/axis-scale
 import { BIT_LABEL, classifyBit, type CardId } from "@/lib/profiling/bit";
 import GainText from "./gain-text";
 import ChangeText from "./change-text";
-import TermLabel from "./term-tip";
 import { costBasis, parseSavedHoldings } from "@/lib/holdings-rules";
 import { loadLatestCloses, type LatestCloses } from "@/lib/latest-closes";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -90,6 +90,16 @@ function RiskMeter({ grade }: { grade: StockDetail["riskGrade"] }) {
       </span>
       <span className="sr-only">5칸 중 {filled}칸</span>
     </span>
+  );
+}
+
+function OverviewTermTip({ term }: { term: "volatility" | "model_signal" }) {
+  const { label, define, read } = TERM_INFO[term];
+  return (
+    <MarketDetail title={`${label} 설명`} className="-my-3 inline-flex shrink-0"
+      label={<><span aria-hidden className="px-1 text-muted">ⓘ</span><span className="sr-only">{label} 설명 보기</span></>}>
+      <p className="m-0">{define} {read}</p>
+    </MarketDetail>
   );
 }
 
@@ -176,9 +186,13 @@ export default function StockDetailView({
     ? { ...SIGNAL_META[direction === "up" ? "positive" : direction === "down" ? "negative" : "neutral"],
         label: direction ? SIGNAL_WORD[direction] : "미제공" }
     : SIGNAL_META[detail.signalLight];
+  const hasSignal = preview ? direction != null : Boolean(detail.asOf);
   const hasBand = !preview || Boolean(chart?.distribution.histogram.central_68);
   const similar = chart?.distribution.status === "available" ? chart.distribution : null;
   const horizon = detail.returnHorizon ?? "h10";
+  const signalComparison = preview
+    ? `${HORIZON_AHEAD[signalHorizon]} 신호예요. 종목 간 순위는 확인할 수 없어요.`
+    : `${topPercentLabel(detail.rankPercentile)}예요. 신호 기간은 확인할 수 없어요.`;
   const ciPercent = Math.round(detail.returnBand.ciLevel * 100);
   const priceHistory = detail.priceHistory ?? [];
   const priceDate = detail.priceDates?.at(-1) ?? detail.priceProvenance?.asOf ?? detail.asOf;
@@ -194,12 +208,13 @@ export default function StockDetailView({
   const risk = riskSnapshot(detail);
   const riskLabel = riskLevel(detail.riskGrade).word;
   const volatility = detail.volatilityAnnual == null ? null : `${(detail.volatilityAnnual * 100).toFixed(1)}%`;
-  const volatilityRank = detail.volatilityPercentile == null ? null : Math.max(1, Math.round((1 - detail.volatilityPercentile) * 100));
+  const volatilityRankLabel = detail.volatilityPercentile == null ? null
+    : `가격 흔들림을 계산한 종목 중 큰 쪽 상위 ${Math.max(1, Math.round((1 - detail.volatilityPercentile) * 100))}%`;
   const riskNote = styleAxes && detail.riskGrade < safeMaxRiskTier
     ? {
         text: "답하신 위험 감수 범위보다 오르내림이 큰 종목이에요.",
-        reason: `설문에서 위험 감수를 ‘${stageWord(SUMMARY_SCALE.riskTaking, stageIndex(profile.riskTolerance / 50 - 1))}’ 쪽으로 답했어요. ${volatility && volatilityRank !== null
-          ? `이 종목의 최근 1년 가격 흔들림은 ${volatility}, 코스피 전 종목 중 큰 쪽 상위 ${volatilityRank}%예요.`
+        reason: `설문에서 위험 감수를 ‘${stageWord(SUMMARY_SCALE.riskTaking, stageIndex(profile.riskTolerance / 50 - 1))}’ 쪽으로 답했어요. ${volatility && volatilityRankLabel
+          ? `이 종목의 최근 1년 가격 흔들림은 ${volatility}, ${volatilityRankLabel}예요.`
           : `이 종목의 위험도는 ${riskLabel}이에요.`}`,
       }
     : null;
@@ -249,7 +264,7 @@ export default function StockDetailView({
     steps: readingSteps(tabs, {
       readerType: readingUsesDiagnosis && bit ? { type: bit.type, label: BIT_LABEL[bit.type] } : null,
       overview: {
-        hasSignal: preview ? direction != null : Boolean(detail.asOf),
+        hasSignal,
         history: hasBand && detail.similarCaseCount > 0 ? (similar ? "similar" : "legacy") : null,
       },
       model: {
@@ -359,6 +374,29 @@ export default function StockDetailView({
                 </p>
               )}
             </div>
+            {activeTab === "overview" && (
+              <StatRow>
+                <Stat label="3개월 최고가 대비"
+                  value={risk ? <ChangeText value={risk.drawdownFrom3mHigh * 100}>{signedPercent(risk.drawdownFrom3mHigh)}</ChangeText> : null}
+                  comparison={risk ? `최근 ${priceHistory.length}거래일 중 최고 종가와 비교해요.` : undefined}
+                />
+                <div className="flex min-w-0 items-start">
+                  <Stat label={`최근 1년 ${TERM_INFO.volatility.label}`} value={volatility}
+                    comparison={volatility === null ? undefined : volatilityRankLabel
+                      ? `${volatilityRankLabel}예요.`
+                      : "일별 오르내림을 1년 기준으로 환산했어요."}
+                  />
+                  <OverviewTermTip term="volatility" />
+                </div>
+                <div className="flex min-w-0 items-start">
+                  <Stat label={TERM_INFO.model_signal.label}
+                    value={hasSignal ? <span style={{ color: signal.ink }}>{signal.label}</span> : null}
+                    comparison={hasSignal ? signalComparison : undefined}
+                  />
+                  <OverviewTermTip term="model_signal" />
+                </div>
+              </StatRow>
+            )}
           </section>
           <Checkpoints bit={bit} detail={detail} insights={insights} holdings={nudgeHoldings} extra={riskNote} />
         </div>
@@ -413,15 +451,7 @@ export default function StockDetailView({
                   <section aria-labelledby="recent-price" className="surface flex min-w-0 flex-col gap-4 p-4 sm:p-6">
                     <h2 id="recent-price" className="text-xl font-semibold">최근 주가</h2>
                     <div data-reading-target="overview-summary" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                      <div className="flex flex-wrap items-center gap-x-2">
-                        <h3 className="text-xl font-semibold">모델 신호 <span style={{ color: signal.ink }}>{signal.label}</span></h3>
-                        {preview && direction && <span className="text-xs text-muted">{HORIZON_AHEAD[signalHorizon]}</span>}
-                        {!preview && <span className="text-xs text-muted">{topPercentLabel(detail.rankPercentile)}</span>}
-                        <MarketDetail title="모델 신호 설명" className="inline-flex"
-                          label={<><span aria-hidden className="px-2 text-muted">ⓘ</span><span className="sr-only">모델 신호 설명 보기</span></>}>
-                          <p className="m-0">{TERM_INFO.model_signal.define} {TERM_INFO.model_signal.read}</p>
-                        </MarketDetail>
-                      </div>
+                      <h3 className="text-base font-semibold">모델 신호 <span style={{ color: signal.ink }}>{signal.label}</span></h3>
                       {preview && onHorizonChange && <Segmented label="신호 기간" value={signalHorizon} options={[[5, "1주"], [20, "4주"]]} onChange={onHorizonChange} />}
                     </div>
                     {hasBand && <p id="overview-return-range" data-reading-target="overview-cohort" className="m-0 text-sm text-body">
@@ -452,25 +482,19 @@ export default function StockDetailView({
                         {eventStatus}
                       </>
                     )}
-                    {volatility && (
-                      <>
-                        <div className="text-sm text-body">
-                          최근 1년 <TermLabel term="volatility" /> <strong>{volatility}</strong>
-                          {volatilityRank !== null && <span className="block text-xs text-muted">코스피 전 종목 중 큰 쪽 상위 {volatilityRank}%</span>}
-                          {risk?.asOf && showLocalAsOf(risk.asOf, currentMarketStatus.date) && <span className="block text-xs text-muted">{risk.asOf.replaceAll("-", ".")} 종가 기준</span>}
-                        </div>
-                        {risk && <dl className="m-0 grid grid-cols-2 gap-3 text-xs text-muted">
-                          <div><dt>3개월 최고가 대비</dt><dd className="m-0"><ChangeText value={risk.drawdownFrom3mHigh * 100}>{signedPercent(risk.drawdownFrom3mHigh)}</ChangeText></dd></div>
-                          <div><dt>최근 3거래일</dt><dd className="m-0"><ChangeText value={risk.return3d * 100}>{signedPercent(risk.return3d)}</ChangeText></dd></div>
-                        </dl>}
-                      </>
+                    {risk && <dl className="m-0 text-xs text-muted">
+                      <dt>최근 3거래일</dt>
+                      <dd className="m-0"><ChangeText value={risk.return3d * 100}>{signedPercent(risk.return3d)}</ChangeText></dd>
+                    </dl>}
+                    {risk?.asOf && showLocalAsOf(risk.asOf, currentMarketStatus.date) && (
+                      <p className="m-0 text-xs text-muted">가격 흔들림 <span>{risk.asOf.replaceAll("-", ".")} 종가 기준</span></p>
                     )}
                     {volatility && <details className="disclosure">
                       <summary>계산 근거</summary>
                       <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0 text-xs text-muted">
-                        <li>{TERM_INFO.volatility.label} = 최근 250거래일 하루 수익률(로그)의 표준편차 × √252, 코스피 전 종목 중 순위</li>
+                        <li>{TERM_INFO.volatility.label} = 최근 최대 250거래일의 하루 수익률(로그) 표준편차 × √252, 가격 흔들림을 계산한 종목 중 순위</li>
                         {risk && <>
-                          <li>3개월 최고가 대비 = 지금 종가 ÷ 최근 60거래일 최고 종가 − 1</li>
+                          <li>3개월 최고가 대비 = 지금 종가 ÷ 최근 {priceHistory.length}거래일 최고 종가 − 1</li>
                           <li>최근 3거래일 = 지금 종가 ÷ 3거래일 전 종가 − 1</li>
                         </>}
                       </ul>
