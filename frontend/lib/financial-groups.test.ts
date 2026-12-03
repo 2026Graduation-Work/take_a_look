@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { financialComparison, financialConclusion, oneDecimal } from "./financial-groups.ts";
+import type { FinancialMetric } from "./providers/index.ts";
+
+function metric(key: string, value: number | null, note: string | null = null): FinancialMetric {
+  return { key, value, note, label: key, unit: key === "per" || key === "pbr" ? "배" : "%", basis: "" };
+}
+
+test("수익성은 표시한 영업이익률이 0%인지 구분한다", () => {
+  const cases = [
+    [-0.1, "본업의 이익률이 0%보다 낮아요."],
+    [-0.04, "표시한 영업이익률은 0%예요."],
+    [0, "표시한 영업이익률은 0%예요."],
+    [0.04, "표시한 영업이익률은 0%예요."],
+    [0.1, "본업의 이익률이 0%보다 높아요."],
+  ] as const;
+  for (const [value, expected] of cases) {
+    assert.equal(financialConclusion("profitability", [metric("roe", 10), metric("operating_margin", value)]), expected, String(value));
+  }
+  assert.equal(oneDecimal(-0.04), "0");
+});
+
+test("영업이익률을 확인할 수 없으면 자기자본 수익률을 0%와 비교한다", () => {
+  const cases = [
+    [-0.1, "자기자본 수익률이 0%보다 낮아요."],
+    [0, "표시한 자기자본 수익률은 0%예요."],
+    [0.1, "자기자본 수익률이 0%보다 높아요."],
+    [null, "영업이익률과 자기자본 수익률을 확인할 수 없어요."],
+  ] as const;
+  for (const [value, expected] of cases) {
+    assert.equal(financialConclusion("profitability", [metric("operating_margin", null), metric("roe", value)]), expected);
+  }
+});
+
+test("안정성은 100%를 비교 기준으로 쓰고 음수와 결측을 구분한다", () => {
+  const cases = [
+    [-0.1, "이 부채비율로는 빚과 자기 돈의 크기를 비교하기 어려워요."],
+    [0, "빚이 자기 돈보다 적어요."],
+    [99.9, "빚이 자기 돈보다 적어요."],
+    [99.96, "빚이 자기 돈과 비슷한 규모예요."],
+    [100, "빚이 자기 돈과 비슷한 규모예요."],
+    [100.04, "빚이 자기 돈과 비슷한 규모예요."],
+    [100.1, "빚이 자기 돈보다 많아요."],
+    [null, "빚과 자기 돈의 크기를 비교할 자료가 없어요."],
+  ] as const;
+  for (const [value, expected] of cases) {
+    assert.equal(financialConclusion("stability", [metric("debt_ratio", value)]), expected, String(value));
+  }
+});
+
+test("성장성은 지난해 같은 기간의 매출과 비교한다", () => {
+  const cases = [
+    [-0.1, "매출이 지난해 같은 기간보다 줄었어요."],
+    [0, "표시한 매출 증가율은 0%예요."],
+    [0.1, "매출이 지난해 같은 기간보다 늘었어요."],
+    [null, "지난해 같은 기간의 매출과 비교할 자료가 없어요."],
+  ] as const;
+  for (const [value, expected] of cases) {
+    assert.equal(financialConclusion("growth", [metric("revenue_growth", value)]), expected);
+  }
+});
+
+test("가치는 순자산 대비 주가 1배를 기준으로 읽는다", () => {
+  const cases = [
+    [0.9, "주가가 주당 순자산보다 낮아요."],
+    [0.96, "주가가 주당 순자산과 비슷해요."],
+    [1, "주가가 주당 순자산과 비슷해요."],
+    [1.04, "주가가 주당 순자산과 비슷해요."],
+    [1.1, "주가가 주당 순자산보다 높아요."],
+  ] as const;
+  for (const [value, expected] of cases) {
+    assert.equal(financialConclusion("valuation", [metric("per", 30), metric("pbr", value)]), expected, String(value));
+  }
+});
+
+test("순자산 대비 주가가 없으면 이익 대비 주가를 기존 코스피 중간값과 비교한다", () => {
+  const pbr = metric("pbr", null);
+  assert.equal(financialConclusion("valuation", [pbr, metric("per", 5)]), "이익 대비 주가는 코스피 중간값 11.2배보다 낮아요.");
+  assert.equal(financialConclusion("valuation", [pbr, metric("per", 11.2)]), "이익 대비 주가는 코스피 중간값 11.2배와 비슷해요.");
+  assert.equal(financialConclusion("valuation", [pbr, metric("per", 15)]), "이익 대비 주가는 코스피 중간값 11.2배보다 높아요.");
+  assert.equal(financialConclusion("valuation", [pbr, metric("per", null, "negative_earnings")]), "적자라 이익 대비 주가를 계산할 수 없어요.");
+  assert.equal(financialConclusion("valuation", [pbr, metric("per", null)]), "주가를 이익이나 순자산과 비교할 자료가 없어요.");
+  assert.equal(financialComparison(pbr), null);
+});

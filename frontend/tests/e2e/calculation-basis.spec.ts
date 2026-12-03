@@ -96,16 +96,28 @@ test("종목 상세는 주가, 개인화 안내, 판단 근거 탭을 이어서 
   const company = page.getByRole("tabpanel", { name: "회사 상태" });
   await expectWideTab(company);
   const financial = company.getByRole("region", { name: "회사 상태" });
-  const earnings = financial.getByRole("region", { name: "매출과 이익" });
-  const debt = financial.getByRole("region", { name: "자산과 빚" });
-  const valuation = financial.getByRole("region", { name: "주가와 비교" });
-  await expect(earnings.getByText("9.4%", { exact: true })).toBeVisible();
-  await expect(debt.getByText("104.8%", { exact: true })).toBeVisible();
-  await expect(valuation.getByText("8.6배", { exact: true })).toBeVisible();
-  const basisDate = financial.getByText(/PER\/PBR 주가 2026\.09\.21 종가 기준/);
-  await expect(basisDate).toBeHidden();
-  await financial.getByText("계산 근거", { exact: true }).click();
-  await expect(basisDate).toBeVisible();
+  const groups = [
+    { title: "수익성", conclusion: "본업의 이익률이 0%보다 높아요.", values: ["6.6%", "9.4%"], medians: ["3.8%", "4.4%"], term: "자기자본 수익률(ROE)" },
+    { title: "안정성", conclusion: "빚이 자기 돈보다 많아요.", values: ["104.8%"], medians: ["96.3%"], term: "부채비율" },
+    { title: "성장성", conclusion: "매출이 지난해 같은 기간보다 늘었어요.", values: ["5.6%"], medians: ["2.9%"], term: "매출 증가율" },
+    { title: "가치", conclusion: "주가가 주당 순자산보다 낮아요.", values: ["8.6배", "0.8배"], medians: ["11.2배", "0.5배"], term: "이익 대비 주가(PER)" },
+  ];
+  await expect(financial.getByRole("heading", { level: 3 })).toHaveText(groups.map(({ title }) => title));
+  for (const { title, conclusion, values, medians, term } of groups) {
+    const group = financial.getByRole("region", { name: title, exact: true });
+    await expect(group.getByText(conclusion, { exact: true })).toBeVisible();
+    for (const value of values) await expect(group.getByText(value, { exact: true })).toBeVisible();
+    for (const median of medians) await expect(group.getByText(`코스피 중간값 ${median}`)).toBeVisible();
+    await group.getByRole("button", { name: `${term} 설명 보기` }).click();
+    await expect(page.getByRole("region", { name: `${term} 설명`, exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    const report = group.getByText(/DART 정기보고서.*2026년 최근 반기 누적 기준/);
+    await expect(report).toBeHidden();
+    await group.getByText("계산 근거", { exact: true }).click();
+    await expect(report).toBeVisible();
+    await expect(group.getByText("가상 보고서", { exact: false })).toHaveCount(values.length);
+    if (title === "가치") await expect(group.getByText(/PER\/PBR 주가 2026\.09\.21 종가 기준/)).toBeVisible();
+  }
   await expect(company.getByRole("heading", { name: "최근 공시" })).toBeVisible();
   await expect(company.getByRole("link", { name: "가상 공시 테스트" })).toHaveAttribute("href", /dart\.fss\.or\.kr/);
   await tabs.getByText("회사 상태", { exact: true }).press("ArrowRight");
