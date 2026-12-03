@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { saveNote, setWatched, syncMarks, useMarks } from "@/lib/stock-marks";
+import { watchDemoExit } from "@/lib/decision-review/demo";
 import { STOCK_NAMES } from "@/lib/mock-data";
 import { formatKstDateTime } from "@/lib/display";
 import { useOnboarding } from "./onboarding-provider";
@@ -18,6 +19,7 @@ export function useStockMarks() {
   const { mode } = useOnboarding().state;
   const marks = useMarks();
   useEffect(() => {
+    if (mode === "demo") watchDemoExit();
     void syncMarks(mode, STOCK_NAMES).catch(() => undefined);
   }, [mode]);
   return { mode, ...marks };
