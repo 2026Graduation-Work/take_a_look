@@ -93,12 +93,12 @@ function RiskMeter({ grade }: { grade: StockDetail["riskGrade"] }) {
   );
 }
 
-function OverviewTermTip({ term }: { term: "volatility" | "model_signal" }) {
+function OverviewTermTip({ term, readingHint }: { term: "volatility" | "model_signal"; readingHint?: string }) {
   const { label, define, read } = TERM_INFO[term];
   return (
     <MarketDetail title={`${label} 설명`} className="-my-3 inline-flex shrink-0"
       label={<><span aria-hidden className="px-1 text-muted">ⓘ</span><span className="sr-only">{label} 설명 보기</span></>}>
-      <p className="m-0">{define} {read}</p>
+      <p className="m-0">{define} {readingHint ?? read}</p>
     </MarketDetail>
   );
 }
@@ -182,6 +182,9 @@ export default function StockDetailView({
   const { close, sigma, barriers } = chart?.inference ?? {};
   const modelBasis = chart?.inference.status === "available" && close && sigma && barriers && [close, sigma, barriers.up, barriers.down].every((value) => Number.isFinite(value) && value > 0)
     ? barrierRule(close, barriers.up, barriers.down, sigma, chart.horizon / 5) : null;
+  const modelSignalReadingHint = modelBasis
+    ? `따로 정한 문턱값은 없고, 기준선 가격은 ‘${TAB_LABELS.model}’ 탭의 ‘모델 신호’에서 ‘계산 근거’를 열어 확인할 수 있어요.`
+    : TERM_INFO.model_signal.read;
   const signal = preview
     ? { ...SIGNAL_META[direction === "up" ? "positive" : direction === "down" ? "negative" : "neutral"],
         label: direction ? SIGNAL_WORD[direction] : "미제공" }
@@ -191,9 +194,10 @@ export default function StockDetailView({
   const hasBand = !preview || Boolean(chart?.distribution.histogram.central_68);
   const similar = chart?.distribution.status === "available" ? chart.distribution : null;
   const horizon = detail.returnHorizon ?? "h10";
+  const rankLabel = topPercentLabel(detail.rankPercentile, detail.provenance.kind === "mock");
   const signalComparison = preview
     ? `${HORIZON_AHEAD[signalHorizon]} 신호예요. 종목 간 순위는 확인할 수 없어요.`
-    : `${topPercentLabel(detail.rankPercentile)}예요. 신호 기간은 확인할 수 없어요.`;
+    : `${rankLabel}예요. 신호 기간은 확인할 수 없어요.`;
   const ciPercent = Math.round(detail.returnBand.ciLevel * 100);
   const priceHistory = detail.priceHistory ?? [];
   const hasPriceChart = priceHistory.length >= 2;
@@ -405,7 +409,7 @@ export default function StockDetailView({
                     value={hasSignal ? <span style={{ color: signal.ink }}>{signal.label}</span> : null}
                     comparison={hasSignal ? signalComparison : undefined}
                   />
-                  <OverviewTermTip term="model_signal" />
+                  <OverviewTermTip term="model_signal" readingHint={modelSignalReadingHint} />
                 </div>
               </StatRow>
             )}
@@ -520,13 +524,13 @@ export default function StockDetailView({
                           <h2 id="model-signal" className="text-xl font-semibold">모델 신호 <span style={{ color: signal.ink }}>{signal.label}</span></h2>
                           <MarketDetail title="모델 신호 설명" className="inline-flex"
                             label={<><span aria-hidden className="px-2 text-muted">ⓘ</span><span className="sr-only">모델 신호 설명 보기</span></>}>
-                            <p className="m-0">{TERM_INFO.model_signal.define} {TERM_INFO.model_signal.read}</p>
+                            <p className="m-0">{TERM_INFO.model_signal.define} {modelSignalReadingHint}</p>
                           </MarketDetail>
                         </div>
                         {preview && onHorizonChange && <Segmented label="신호 기간" value={signalHorizon} options={[[5, "1주"], [20, "4주"]]} onChange={onHorizonChange} />}
                       </div>
                       {preview && direction && <p className="m-0 text-xs text-muted">{HORIZON_AHEAD[signalHorizon]}</p>}
-                      {!preview && <p className="m-0 text-xs text-muted">{topPercentLabel(detail.rankPercentile)}</p>}
+                      {!preview && <p className="m-0 text-xs text-muted">{rankLabel}</p>}
                       {modelBasis && (
                         <details className="disclosure">
                           <summary>계산 근거</summary>
