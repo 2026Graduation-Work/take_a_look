@@ -1,10 +1,11 @@
 "use client";
 
-import { TERM_INFO, compareLine } from "@/lib/copy-glossary";
-import type { FinancialMetric, FinancialSnapshot } from "@/lib/providers";
+import { DISCLOSURE_KIND, TERM_INFO, compareLine } from "@/lib/copy-glossary";
+import type { FinancialMetric, FinancialSnapshot, StockInsights } from "@/lib/providers";
 import { showLocalAsOf } from "@/lib/market-status";
 import FINANCIAL_MEDIANS from "@/lib/financial-medians.json";
 import { Conclusion, Unavailable, Why } from "./insight-cards";
+import MoreList from "./more-list";
 import TermLabel from "./term-tip";
 
 export const oneDecimal = (value: number) => value.toLocaleString("ko-KR", { maximumFractionDigits: 1 });
@@ -82,5 +83,32 @@ export function FinancialPanel({ financial, marketAsOf, readingMetricKey }: { fi
         </p>
       </details>
     </>
+  );
+}
+
+export function DisclosureList({ disclosures }: { disclosures: StockInsights["disclosures"] }) {
+  return (
+    <section aria-labelledby="disclosure-title" className="flex flex-col gap-2">
+      <h2 id="disclosure-title" className="m-0 text-sm font-medium text-ink">최근 공시</h2>
+      {disclosures.length ? (
+        <MoreList items={disclosures} label="최근 공시" render={(item) => (
+          <li key={item.rceptNo} className="flex flex-col">
+            <a
+              href={`https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${item.rceptNo}`}
+              target="_blank"
+              rel="noreferrer"
+              className="flex min-h-11 items-center text-sm text-ink hover:underline"
+            >
+              {item.title}
+            </a>
+            <span className="text-2xs text-muted tabular-nums">
+              {item.filedOn.replaceAll("-", ".")}<span className="ml-3">{(DISCLOSURE_KIND[item.kind] ?? DISCLOSURE_KIND.other).label}</span>
+            </span>
+          </li>
+        )} />
+      ) : (
+        <p className="m-0 text-sm text-muted">최근 90일 안에 올라온 공시가 없어요.</p>
+      )}
+    </section>
   );
 }

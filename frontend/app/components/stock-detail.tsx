@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Ke
 import Link from "next/link";
 import DisclaimerFooter from "./disclaimer-footer";
 import { Checkpoints, SourceList } from "./insight-cards";
-import { FinancialPanel, FINANCIAL_GROUPS } from "./insight-company";
+import { DisclosureList, FinancialPanel, FINANCIAL_GROUPS } from "./insight-company";
 import { ContributionPanel, contributionTargetWord, PricePsychology } from "./insight-model";
-import { DisclosureList, NewsSentimentPanel } from "./insight-news";
+import { NewsSentimentPanel } from "./insight-news";
 import { SupplyPanel } from "./insight-supply";
 import StockMarks from "./stock-marks";
 import Segmented from "./segmented";
