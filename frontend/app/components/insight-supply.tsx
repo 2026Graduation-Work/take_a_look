@@ -4,6 +4,7 @@ import { changeMeta, formatShares } from "@/lib/display";
 import type { SupplyDemandDay } from "@/lib/providers";
 import ChangeText from "./change-text";
 import { Conclusion, Unavailable, Why } from "./insight-cards";
+import { Stat } from "./stat";
 import TermLabel from "./term-tip";
 
 const SUPPLY_SERIES = [
@@ -68,7 +69,7 @@ export function SupplyPanel({ supply, volume }: { supply: SupplyDemandDay[] | nu
                     </span>
                   ) : null}
                   <span className="block whitespace-nowrap">
-                    마지막 날 <ChangeText value={latest}>{formatShares(latest)}</ChangeText>
+                    <Stat label="마지막 날" value={<ChangeText value={latest}>{formatShares(latest)}</ChangeText>} inline />
                   </span>
                 </span>
               </span>
