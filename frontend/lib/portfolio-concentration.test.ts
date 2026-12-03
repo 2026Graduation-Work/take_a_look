@@ -61,6 +61,7 @@ test("F3: holdings without a close contribute neither value nor a date", () => {
   assert.deepEqual(result.marketWeights, { KOSPI: 1, KOSDAQ: 0, unknown: 0 });
   assert.deepEqual(result.volatilityWeights, { below25: 1, from25To60: 0, atLeast60: 0, unknown: 0 });
   assert.deepEqual(result.asOf, { from: "2026-11-27", to: "2026-11-27" });
+  assert.equal(result.comparison, "설문에서는 소수 종목에 모으는 쪽을 골랐고, 종가를 확인한 종목 중 상위 2종목이 100%예요.");
 
   assert.deepEqual(summarizeConcentration([missing], 0.9), { kind: "unavailable", holdingsCount: 1, excludedCount: 1 });
   assert.deepEqual(summarizeConcentration([], 0.9), { kind: "empty", holdingsCount: 0, excludedCount: 0 });

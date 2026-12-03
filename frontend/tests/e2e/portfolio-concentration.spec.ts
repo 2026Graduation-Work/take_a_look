@@ -133,6 +133,8 @@ test("F3·F4 데모: 종가가 없는 보유를 분모에서 빼고 설문 답�
   await expect(concentration(page)).toContainText("종가가 없는 1종목은 계산에서 뺐어요.");
   await expect(concentration(page).getByText(/설문에서는/)).toHaveCount(0);
   await expect(page.getByLabel("셀트리온 수량", { exact: true })).toHaveValue("25");
+  await concentration(page).getByText("계산 근거", { exact: true }).click();
+  await expect(concentration(page).getByText(/종가를 확인한 종목의 평가금액 합/)).toBeVisible();
 
   pricedCodes = [];
   await page.reload();
