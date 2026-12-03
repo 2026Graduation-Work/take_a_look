@@ -3,7 +3,8 @@ import MarketDetail from "./market-detail";
 import { Stat, StatRow } from "./stat";
 import TermLabel from "./term-tip";
 
-type SummaryState = ConcentrationSummary | { kind: "loading" } | { kind: "invalid-holdings" };
+export type HoldingsIssue = "invalid-quantity" | "duplicate-code";
+type SummaryState = ConcentrationSummary | { kind: "loading" } | { kind: "invalid-holdings"; issue: HoldingsIssue };
 
 const MARKET_LABELS = { KOSPI: "코스피", KOSDAQ: "코스닥", unknown: "시장 확인 불가" } as const;
 const VOLATILITY_LABELS = {
@@ -41,7 +42,11 @@ export default function PortfolioConcentration({ summary, source }: { summary: S
       {summary.kind === "loading" ? (
         <p role="status" className="m-0 text-sm text-body">보유 종목 정보를 불러오는 중이에요.</p>
       ) : summary.kind === "invalid-holdings" ? (
-        <p className="m-0 text-sm text-body">저장된 보유 수량을 확인할 수 없어 비중을 계산할 수 없어요.</p>
+        <p className="m-0 text-sm text-body">
+          {summary.issue === "duplicate-code"
+            ? "같은 종목이 여러 번 저장됐어요. 위 목록에서 수량을 확인하고 한 줄로 정리해 주세요."
+            : "저장된 보유 수량을 확인할 수 없어 비중을 계산할 수 없어요."}
+        </p>
       ) : <>
         {summary.holdingsCount === 1 && <p className="m-0 text-sm text-body">한 종목만 있어요.</p>}
         {summary.kind === "unavailable" ? (

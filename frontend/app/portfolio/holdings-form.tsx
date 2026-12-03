@@ -13,6 +13,9 @@ const field =
 const qtyId = (code: string) => `holding-qty-${code}`;
 export const HOLDINGS_INTRO = "가진 주식과 수량을 넣으면 대시보드에 내 포트폴리오가 만들어져요. 증권사 계좌와는 연결하지 않아요.";
 
+type NumberField = "quantity" | "price";
+type RowDraft = Partial<Record<NumberField, string>>;
+
 export default function HoldingsForm({
   rows,
   onRowsChange,
@@ -23,10 +26,10 @@ export default function HoldingsForm({
   onRowsChange: (rows: SavedHolding[]) => void;
   catalog: StockOption[];
   supabaseMode: boolean;
-  closes?: Map<string, { close: number }>;
+  closes?: ReadonlyMap<string, { close?: number }>;
 }) {
   const [keyword, setKeyword] = useState("");
-  const [texts, setTexts] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState(() => new Map<string, RowDraft[]>());
   const { options } = useStockOptions(keyword, catalog);
   const [searchError, setSearchError] = useState("");
   const [selecting, setSelecting] = useState(false);
@@ -54,25 +57,33 @@ export default function HoldingsForm({
     }
   }
 
-  const update = (code: string, patch: Partial<SavedHolding>) =>
-    onRowsChange(rows.map((row) => (row.code === code ? { ...row, ...patch } : row)));
-  const dropTexts = (codes: string[]) =>
-    setTexts((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !codes.some((code) => key.startsWith(`${code}:`)))));
+  const codeCounts = new Map<string, number>();
+  const entries = rows.map((row) => {
+    const occurrence = codeCounts.get(row.code) ?? 0;
+    codeCounts.set(row.code, occurrence + 1);
+    return { row, occurrence };
+  });
 
-  const numberInput = (row: SavedHolding, kind: "quantity" | "price") => {
-    const key = `${row.code}:${kind}`;
+  const numberInput = (row: SavedHolding, index: number, occurrence: number, kind: NumberField) => {
     const value = kind === "quantity" ? (row.quantity > 0 ? groupDigits(String(row.quantity)) : "") : row.avgBuyPrice === null ? "" : groupDigits(String(row.avgBuyPrice));
     return (
       <input
-        id={kind === "quantity" ? qtyId(row.code) : undefined}
+        id={kind === "quantity" && occurrence === 0 ? qtyId(row.code) : undefined}
         inputMode="numeric"
         aria-label={`${row.name} ${kind === "quantity" ? "수량" : "평균 매입가"}`}
-        value={texts[key] ?? value}
+        value={drafts.get(row.code)?.[occurrence]?.[kind] ?? value}
         placeholder={kind === "price" ? "모름" : undefined}
         onChange={(event) => {
-          const text = numberDraft(event.target.value, kind === "quantity" ? QUANTITY_DIGITS : PRICE_DIGITS);
-          setTexts((current) => ({ ...current, [key]: text }));
-          update(row.code, kind === "quantity" ? { quantity: parseWholeNumber(text, QUANTITY_DIGITS) ?? 0 } : { avgBuyPrice: parseWholeNumber(text, PRICE_DIGITS) });
+          const maxDigits = kind === "quantity" ? QUANTITY_DIGITS : PRICE_DIGITS;
+          const text = numberDraft(event.target.value, maxDigits);
+          setDrafts((current) => {
+            const forCode = [...(current.get(row.code) ?? [])];
+            forCode[occurrence] = { ...forCode[occurrence], [kind]: text };
+            return new Map(current).set(row.code, forCode);
+          });
+          const parsed = parseWholeNumber(text, maxDigits);
+          const patch = kind === "quantity" ? { quantity: parsed ?? 0 } : { avgBuyPrice: parsed };
+          onRowsChange(rows.map((item, position) => position === index ? { ...item, ...patch } : item));
         }}
         className={field}
       />
@@ -86,7 +97,8 @@ export default function HoldingsForm({
         onAdd={(imported) => {
           const merged = mergeImported(rows, imported);
           onRowsChange(merged.rows);
-          dropTexts(imported.map(({ code }) => code));
+          const codes = new Set(imported.map(({ code }) => code));
+          setDrafts((current) => new Map([...current].filter(([code]) => !codes.has(code))));
           return merged.replaced;
         }}
         leading={
@@ -133,7 +145,7 @@ export default function HoldingsForm({
 
       <section aria-labelledby="holding-list-title" className="flex flex-col gap-2">
         <h2 id="holding-list-title" className="m-0 px-1 text-base font-semibold">
-          넣은 종목 {rows.length}개
+          넣은 종목 {codeCounts.size}개
         </h2>
         {rows.length === 0 ? (
           <p className="m-0 px-1 text-sm text-muted">아직 넣은 종목이 없어요. 위에서 검색하거나 캡처를 불러오세요.</p>
@@ -146,8 +158,8 @@ export default function HoldingsForm({
               <span />
             </div>
             <ul aria-label="넣은 종목" className="m-0 flex list-none flex-col gap-2 p-0">
-              {rows.map((row) => (
-                <li key={row.code} className="grid grid-cols-2 items-center gap-3 px-5 py-3 sm:grid-cols-[1.4fr_1fr_1fr_4rem]">
+              {entries.map(({ row, occurrence }, index) => (
+                <li key={`${row.code}:${occurrence}`} className="grid grid-cols-2 items-center gap-3 px-5 py-3 sm:grid-cols-[1.4fr_1fr_1fr_4rem]">
                   <div className="col-span-2 flex flex-wrap items-baseline gap-x-2 sm:col-span-1">
                     <span className="text-base font-medium">{row.name}</span>
                     <span className="text-xs text-muted tabular-nums">{row.code}</span>
@@ -159,17 +171,21 @@ export default function HoldingsForm({
                   </div>
                   <label className="flex flex-col gap-1">
                     <span className="text-2xs text-muted sm:hidden">수량(주)</span>
-                    {numberInput(row, "quantity")}
+                    {numberInput(row, index, occurrence, "quantity")}
                   </label>
                   <label className="flex flex-col gap-1">
                     <span className="text-2xs text-muted sm:hidden">평균 매입가(원, 선택)</span>
-                    {numberInput(row, "price")}
+                    {numberInput(row, index, occurrence, "price")}
                   </label>
                   <button
                     type="button"
                     onClick={() => {
-                      onRowsChange(rows.filter(({ code }) => code !== row.code));
-                      dropTexts([row.code]);
+                      onRowsChange(rows.filter((_, position) => position !== index));
+                      setDrafts((current) => {
+                        const forCode = [...(current.get(row.code) ?? [])];
+                        forCode.splice(occurrence, 1);
+                        return new Map(current).set(row.code, forCode);
+                      });
                     }}
                     aria-label={`${row.name} 삭제`}
                     className="btn-remove col-span-2 justify-self-end sm:col-span-1"

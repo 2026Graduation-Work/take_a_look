@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import PortfolioConcentration from "../components/portfolio-concentration";
+import PortfolioConcentration, { type HoldingsIssue } from "../components/portfolio-concentration";
 import PortfolioHeatmap from "../components/portfolio-heatmap";
+import type { HoldingQuotes } from "./holding-quotes";
 import { chartProvenance } from "@/lib/chart-detail";
 import { costBasis } from "@/lib/holdings-rules";
-import type { LatestCloses } from "@/lib/latest-closes";
 import { stockDetails } from "@/lib/mock-data";
 import { summarizeConcentration, volatilityBand, type ConcentrationHolding } from "@/lib/portfolio-concentration";
 import { holdingValue } from "@/lib/portfolio-value";
@@ -49,9 +49,13 @@ async function loadStockMetadata(codes: string[]): Promise<Map<string, StockMeta
   }));
 }
 
-export default function HoldingsOverview({ holdings, closes }: { holdings: SavedHolding[]; closes: LatestCloses | null }) {
+export default function HoldingsOverview({ holdings, quotes, issue }: {
+  holdings: SavedHolding[];
+  quotes: HoldingQuotes | null;
+  issue: HoldingsIssue | null;
+}) {
   const publicData = isSupabaseConfigured();
-  const codeKey = holdings.map(({ code }) => code).join(",");
+  const codeKey = issue ? "" : holdings.map(({ code }) => code).join(",");
   const [metadata, setMetadata] = useState<{ key: string; stocks: Map<string, StockMetadata> } | null>(null);
   useEffect(() => {
     if (!codeKey) return;
@@ -68,19 +72,16 @@ export default function HoldingsOverview({ holdings, closes }: { holdings: Saved
   const concentration = profile?.style_axes?.axes.find(({ axis_id }) => axis_id === "concentration");
   if (holdings.length === 0) return null;
 
-  const source = publicData ? "게시된 모델 신호의 종가, 종목 마스터" : `${PRICE_PROVENANCE.source}, 데모 종목 정보`;
-  if (holdings.some(({ quantity }) => !Number.isSafeInteger(quantity) || quantity < 1)) {
-    return <PortfolioConcentration summary={{ kind: "invalid-holdings" }} source={source} />;
-  }
+  const source = publicData ? "게시된 KRX 수정종가, 종목 마스터" : `${PRICE_PROVENANCE.source}, 데모 종목 정보`;
+  if (issue) return <PortfolioConcentration summary={{ kind: "invalid-holdings", issue }} source={source} />;
 
   const summaryHoldings: ConcentrationHolding[] = [];
   const tiles: PortfolioHolding[] = [];
   for (const holding of holdings) {
     const detail = publicData ? undefined : stockDetails[holding.code];
-    const latest = closes?.get(holding.code);
+    const latest = quotes?.get(holding.code);
     const close = publicData ? latest?.close : detail?.currentPrice;
-    const rawDate = publicData ? latest?.asOf : detail?.priceProvenance?.asOf;
-    const asOf = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : null;
+    const asOf = (publicData ? latest?.priceDate : detail?.priceProvenance?.asOf) ?? null;
     const price: ConcentrationHolding["price"] = close !== undefined && holdingValue({ quantity: holding.quantity, avgBuyPrice: close }) !== null
       ? { kind: "available", value: close, asOf }
       : { kind: "missing" };
@@ -103,12 +104,12 @@ export default function HoldingsOverview({ holdings, closes }: { holdings: Saved
         avgBuyPrice: amountPrice,
         priceBasis: basis,
         priceAsOf: asOf ?? undefined,
-        provenance: detail?.provenance ?? chartProvenance(asOf ?? undefined),
+        provenance: detail?.provenance ?? chartProvenance(latest?.signalDate),
       });
     }
   }
 
-  const loadingCloses = publicData && !closes;
+  const loadingCloses = publicData && !quotes;
   const summary = loadingCloses || metadata?.key !== codeKey
     ? { kind: "loading" as const }
     : summarizeConcentration(summaryHoldings, concentration && concentration.answered_count > 0 ? concentration.ratio : null);

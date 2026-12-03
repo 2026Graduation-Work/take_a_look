@@ -10,7 +10,8 @@ import { WatchlistEditor } from "../components/stock-marks";
 import { useOnboarding } from "../components/onboarding-provider";
 import HoldingsForm, { HOLDINGS_INTRO } from "./holdings-form";
 import HoldingsOverview from "./holdings-overview";
-import { loadLatestCloses, type LatestCloses } from "@/lib/latest-closes";
+import { loadHoldingQuotes, type HoldingQuotes } from "./holding-quotes";
+import type { HoldingsIssue } from "../components/portfolio-concentration";
 import { getSupabaseClient } from "@/lib/supabase";
 import { holdingInputError } from "@/lib/holdings-rules";
 import {
@@ -32,6 +33,15 @@ interface HoldingsEditorProps {
   demoHoldings: PortfolioHolding[];
 }
 
+function inspectSavedHoldings(holdings: SavedHolding[]): { holdings: SavedHolding[]; issue: HoldingsIssue | null } {
+  if (new Set(holdings.map(({ code }) => code)).size < holdings.length) {
+    return { holdings, issue: "duplicate-code" };
+  }
+  if (holdings.some(({ quantity }) => !Number.isSafeInteger(quantity) || quantity < 1)) {
+    return { holdings, issue: "invalid-quantity" };
+  }
+  return { holdings, issue: null };
+}
 
 export default function HoldingsEditor(props: HoldingsEditorProps) {
   const { state } = useOnboarding();
@@ -63,14 +73,14 @@ function AccountHoldingsEditor({
         }));
 
   const [rows, setRows] = useState<SavedHolding[]>(initial);
-  const [baseline, setBaseline] = useState<SavedHolding[]>(initial);
+  const [{ holdings: baseline, issue }, setBaseline] = useState(() => inspectSavedHoldings(initial));
   const codeKey = [...new Set([...rows, ...baseline].map(({ code }) => code))].sort().join(",");
-  const [quotes, setQuotes] = useState<{ codes: string[]; closes: LatestCloses } | null>(null);
+  const [quoteSnapshot, setQuoteSnapshot] = useState<{ codes: string[]; quotes: HoldingQuotes } | null>(null);
   useEffect(() => {
     let active = true;
     const codes = codeKey ? codeKey.split(",") : [];
-    void loadLatestCloses(getSupabaseClient(), codes).then((closes) => {
-      if (active) setQuotes({ codes, closes });
+    void loadHoldingQuotes(getSupabaseClient(), codes).then((quotes) => {
+      if (active) setQuoteSnapshot({ codes, quotes });
     });
     return () => {
       active = false;
@@ -100,7 +110,7 @@ function AccountHoldingsEditor({
       if (!active) return;
       if (next !== null) {
         setRows(next);
-        setBaseline(next);
+        setBaseline(inspectSavedHoldings(next));
       }
       setLoaded(true);
     }).catch((cause: unknown) => {
@@ -130,7 +140,7 @@ function AccountHoldingsEditor({
     setStatus("saving");
     try {
       await saveHoldings(rows, onboardingState.mode, onboardingState.userId);
-      setBaseline(rows);
+      setBaseline({ holdings: rows, issue: null });
       setStatus("saved");
     } catch (cause) {
       setStatus("idle");
@@ -161,7 +171,7 @@ function AccountHoldingsEditor({
             </>}
           </div>
         ) : (
-          <HoldingsForm key={formVersion} rows={rows} onRowsChange={changeRows} catalog={catalog} supabaseMode={supabaseMode} closes={quotes?.closes ?? new Map()} />
+          <HoldingsForm key={formVersion} rows={rows} onRowsChange={changeRows} catalog={catalog} supabaseMode={supabaseMode} closes={quoteSnapshot?.quotes ?? new Map()} />
         )}
 
         {saveError && (
@@ -196,7 +206,8 @@ function AccountHoldingsEditor({
         {loaded && (
           <HoldingsOverview
             holdings={baseline}
-            closes={quotes && baseline.every(({ code }) => quotes.codes.includes(code)) ? quotes.closes : null}
+            quotes={quoteSnapshot && baseline.every(({ code }) => quoteSnapshot.codes.includes(code)) ? quoteSnapshot.quotes : null}
+            issue={issue}
           />
         )}
         <WatchlistEditor />
