@@ -154,11 +154,13 @@ export function userReviews(entries: Entry[]): Review[] {
   return entries.filter((entry): entry is Review => entry.kind === "review");
 }
 
-export function currentSchedule(detail: DecisionDetail): Schedule {
-  return userReviews(detail.entries).reduce((schedule, review) => {
-    if (review.recheck_update === "clear") return { kind: "none" };
-    return review.recheck_update === "set" && review.recheck ? review.recheck : schedule;
-  }, detail.record.recheck);
+export function reviewSchedules(initial: Schedule, reviews: Review[]) {
+  let schedule = initial;
+  return reviews.map((review) => {
+    if (review.recheck_update === "clear") schedule = { kind: "none" };
+    if (review.recheck_update === "set" && review.recheck) schedule = review.recheck;
+    return { review, schedule };
+  });
 }
 
 export function currentCorrection(entries: Entry[], review: Review): Correction | undefined {

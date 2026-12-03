@@ -16,6 +16,7 @@ import {
   type DecisionDetail,
   type DecisionSummary,
   type ReviewInput,
+  type Source,
   type StockContext,
 } from "./model";
 
@@ -23,6 +24,16 @@ const DATABASE = "takealook-decision-demo-v1";
 const STORE = "decisions";
 const ROW_KEY = "state";
 const EXAMPLE_ID = "adde0000-0000-4000-a000-000000000001";
+
+export const EXAMPLE_REPORTS = [
+  { title: "2026년 2분기 보고서", quarter: "2분기", published: "8월 14일", revenueGrowth: 12, operatingMargin: 10 },
+  { title: "2026년 3분기 보고서", quarter: "3분기", published: "11월 13일", revenueGrowth: 6, operatingMargin: 8 },
+] as const;
+
+function exampleEvidence(report: typeof EXAMPLE_REPORTS[number]): Source {
+  const { title, published, revenueGrowth, operatingMargin } = report;
+  return { origin: "user", title, note: `${published} 발표. 전년 같은 분기보다 매출이 ${revenueGrowth}% 늘었고, 영업이익률은 ${operatingMargin}%였어요.` };
+}
 
 type SavedDetail = DecisionDetail & { command: string; reviewCommands: Record<string, string>; legacyVersion?: string };
 type DemoState = { generation: string; records: SavedDetail[]; deleted: string[] };
@@ -73,20 +84,21 @@ async function access<T>(apply: (state: DemoState | undefined, store: IDBObjectS
 
 let watching = false;
 
+export async function clearEndedDemoDecisions(): Promise<void> {
+  if (typeof window.indexedDB.databases === "function") {
+    const databases = await window.indexedDB.databases();
+    if (!databases.some(({ name }) => name === DATABASE)) return;
+  }
+  await access((state, store) => {
+    if (state && state.generation !== demoGeneration()) store.delete(ROW_KEY);
+  });
+}
+
 export function watchDemoExit() {
   if (watching) return;
   watching = true;
-  async function purgeStoredDemo() {
-    if (typeof window.indexedDB.databases === "function") {
-      const databases = await window.indexedDB.databases();
-      if (!databases.some(({ name }) => name === DATABASE)) return;
-    }
-    await access((state, store) => {
-      if (state && state.generation !== demoGeneration()) store.delete(ROW_KEY);
-    });
-  }
   function purge() {
-    void purgeStoredDemo().catch(() => undefined);
+    void clearEndedDemoDecisions().catch(() => undefined);
   }
   window.addEventListener(AUTH_UPDATED_EVENT, purge);
   window.addEventListener("storage", (event) => {
@@ -253,7 +265,7 @@ export async function openExample(generation: string) {
           { id: "contrary", answer: "not_checked" },
           { id: "risk", answer: "checked" },
         ]),
-        evidence: { origin: "user", title: "2026년 2분기 보고서", note: "8월 14일 발표. 전년 같은 분기보다 매출이 12% 늘었고, 영업이익률은 10%였어요." },
+        evidence: exampleEvidence(EXAMPLE_REPORTS[0]),
         price_snapshot: { ...base, trade_date: "2026-10-30", close: 50000 },
         legacy_note_updated_at: null,
         example: true,
@@ -272,7 +284,7 @@ export async function openExample(generation: string) {
         next_check: "다음 실적에서 매출과 영업이익을 함께 볼게요.",
         recheck_update: "keep",
         recheck: null,
-        evidence: { origin: "user", title: "2026년 3분기 보고서", note: "11월 13일 발표. 전년 같은 분기보다 매출이 6% 늘었고, 영업이익률은 8%였어요." },
+        evidence: exampleEvidence(EXAMPLE_REPORTS[1]),
         price_result: {
           ...base,
           start_date: "2026-10-30",

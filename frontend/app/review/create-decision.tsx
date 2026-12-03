@@ -6,11 +6,15 @@ import { DecisionError, QUESTIONS, STOCK_CODE, type CreateInput, type Identity, 
 import { saveDecision, stockContext } from "@/lib/decision-review/repository";
 import {
   ChecklistFields, SaveNotice, SourceFields, TextField, checkedAnswers, dateText, errorText, fieldClass,
-  formText, readSource, useCommand, useUnsavedDraft,
+  formText, readSource, useCommand,
 } from "./review-fields";
 import { PricePreview } from "./review-price";
 
-export default function CreateDecision({ identity, requestedStock }: { identity: Identity; requestedStock: string | null }) {
+export default function CreateDecision({ identity, requestedStock, onDirtyChange }: {
+  identity: Identity;
+  requestedStock: string | null;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
   const router = useRouter();
   const [context, setContext] = useState<StockContext | null>(null);
   const [lookup, setLookup] = useState({ count: 0, code: requestedStock ?? "" });
@@ -19,10 +23,8 @@ export default function CreateDecision({ identity, requestedStock }: { identity:
   const [copying, setCopying] = useState(false);
   const [expectationDraft, setExpectationDraft] = useState("");
   const [skip, setSkip] = useState(false);
-  const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(Boolean(requestedStock));
   const command = useCommand();
-  useUnsavedDraft(dirty);
 
   useEffect(() => {
     if (!lookup.code) return;
@@ -50,7 +52,8 @@ export default function CreateDecision({ identity, requestedStock }: { identity:
       setLoadError(errorText(new DecisionError("stock_not_found")));
       return;
     }
-    router.push(`/review?stock=${code}`);
+    if (code === requestedStock) load(code);
+    else router.push(`/review?stock=${code}`);
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -91,7 +94,7 @@ export default function CreateDecision({ identity, requestedStock }: { identity:
     };
     setValidation("");
     void command.run(input, (id) => saveDecision(identity, id, input), (savedId) => {
-      setDirty(false);
+      onDirtyChange(false);
       router.replace(`/review?decision=${savedId}`);
     });
   }
@@ -110,7 +113,7 @@ export default function CreateDecision({ identity, requestedStock }: { identity:
   );
 
   return (
-    <form onSubmit={submit} onChange={() => setDirty(true)} className="surface grid min-w-0 gap-6 p-6">
+    <form onSubmit={submit} onChange={() => onDirtyChange(true)} className="surface grid min-w-0 gap-6 p-6">
       <header className="grid gap-2">
         <h2 className="text-xl font-semibold">{context.stock.name} 판단 기록</h2>
         <p className="text-sm text-body">기대와 다시 확인할 일을 남겨요. 돌아볼 때 이 기록을 함께 볼 수 있어요.</p>
@@ -122,7 +125,7 @@ export default function CreateDecision({ identity, requestedStock }: { identity:
             <p className="whitespace-pre-wrap wrap-anywhere">{context.legacy.text}</p>
             <button type="button" className="btn-text justify-self-start" onClick={() => {
               setCopying(!copying);
-              setDirty(true);
+              onDirtyChange(true);
             }}>
               {copying ? "복사 취소" : "기존 메모 복사"}
             </button>

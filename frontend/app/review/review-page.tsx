@@ -12,7 +12,7 @@ import { decisions } from "@/lib/decision-review/repository";
 import type { InvestorProfileSummary, MarketStatus } from "@/lib/types";
 import CreateDecision from "./create-decision";
 import ReviewDetail from "./review-detail";
-import { dateText, errorText } from "./review-fields";
+import { dateText, errorText, useUnsavedDraft } from "./review-fields";
 
 type RouteProps = { requestedStock: string | null; requestedDecision: string | null; newRecord: boolean };
 
@@ -30,27 +30,39 @@ export default function ReviewPage({ profile, marketStatus, ...route }: RoutePro
   return (
     <>
       <SiteHeader profile={profile} marketStatus={marketStatus} />
-      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 py-8 sm:px-6">
-        <header className="grid gap-2 px-1">
-          <h1 className="text-2xl font-semibold text-ink">판단 기록과 돌아보기</h1>
-          <p className="text-sm text-body">투자 전에 남긴 생각을 새로 확인한 자료와 나란히 살펴봐요.</p>
-          {(route.requestedDecision || route.requestedStock || route.newRecord) && (
-            <Link className="btn-text justify-self-start" href="/review">기록 목록</Link>
-          )}
-        </header>
-        {identity && <ReviewContent key={`${state.mode}:${generation ?? state.userId}:${route.requestedStock}:${route.requestedDecision}:${route.newRecord}`} {...route} identity={identity} />}
-      </main>
+      <ReviewMain key={`${state.mode}:${generation ?? state.userId}:${route.requestedStock}:${route.requestedDecision}:${route.newRecord}`} {...route} identity={identity} />
       <DisclaimerFooter fixed={false} />
     </>
   );
 }
 
-function ReviewContent({ identity, requestedStock, requestedDecision, newRecord }: RouteProps & { identity: Identity }) {
+function ReviewMain({ identity, ...route }: RouteProps & { identity: Identity | null }) {
+  const [dirty, setDirty] = useState(false);
+  useUnsavedDraft(dirty);
+
+  return (
+    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 py-8 sm:px-6">
+      <header className="grid gap-2 px-1">
+        <h1 className="text-2xl font-semibold text-ink">판단 기록과 돌아보기</h1>
+        <p className="text-sm text-body">투자 전에 남긴 생각을 새로 확인한 자료와 나란히 살펴봐요.</p>
+        {(route.requestedDecision || route.requestedStock || route.newRecord) && (
+          <Link className="btn-text justify-self-start" href="/review">기록 목록</Link>
+        )}
+      </header>
+      {identity && <ReviewContent {...route} identity={identity} onDirtyChange={setDirty} />}
+    </main>
+  );
+}
+
+function ReviewContent({ identity, requestedStock, requestedDecision, newRecord, onDirtyChange }: RouteProps & {
+  identity: Identity;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
   if (requestedDecision) {
     if (!DECISION_ID.test(requestedDecision)) return <p role="alert" className="surface p-6 text-sm text-body">열 수 있는 판단 기록이 없어요.</p>;
-    return <ReviewDetail identity={identity} decisionId={requestedDecision} />;
+    return <ReviewDetail identity={identity} decisionId={requestedDecision} onDirtyChange={onDirtyChange} />;
   }
-  if (requestedStock !== null || newRecord) return <CreateDecision identity={identity} requestedStock={requestedStock} />;
+  if (requestedStock !== null || newRecord) return <CreateDecision identity={identity} requestedStock={requestedStock} onDirtyChange={onDirtyChange} />;
   return <DecisionList identity={identity} />;
 }
 

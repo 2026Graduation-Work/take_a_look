@@ -8,20 +8,20 @@ import {
 import { saveReview } from "@/lib/decision-review/repository";
 import {
   ChecklistFields, SaveNotice, SourceFields, TextField, checkedAnswers, errorText, fieldClass,
-  formText, readSource, useCommand, useUnsavedDraft,
+  formText, readSource, useCommand,
 } from "./review-fields";
 import { PricePreview } from "./review-price";
 
-export default function AddReview({ detail, identity, price, refresh, reloadPrice, onSaved }: {
+export default function AddReview({ detail, identity, price, refresh, reloadPrice, onSaved, onDirtyChange }: {
   detail: DecisionDetail;
   identity: Identity;
   price: PriceSnapshot;
   refresh: () => void;
   reloadPrice: () => void;
   onSaved: () => void;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const [draftVersion, setDraftVersion] = useState(0);
-  const [dirty, setDirty] = useState(false);
   const [validation, setValidation] = useState("");
   const [schedule, setSchedule] = useState<"keep" | "clear" | "set">("keep");
   const [manual, setManual] = useState(false);
@@ -29,7 +29,6 @@ export default function AddReview({ detail, identity, price, refresh, reloadPric
   const [skip, setSkip] = useState(false);
   const command = useCommand();
   const { record, entries } = detail;
-  useUnsavedDraft(dirty);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -87,7 +86,7 @@ export default function AddReview({ detail, identity, price, refresh, reloadPric
       setManual(false);
       setAmend("");
       setSkip(false);
-      setDirty(false);
+      onDirtyChange(false);
       setDraftVersion(draftVersion + 1);
       onSaved();
     });
@@ -98,7 +97,7 @@ export default function AddReview({ detail, identity, price, refresh, reloadPric
   }
 
   return (
-    <form key={draftVersion} onSubmit={submit} onChange={() => setDirty(true)} className="surface grid min-w-0 gap-6 p-6">
+    <form key={draftVersion} onSubmit={submit} onChange={() => onDirtyChange(true)} className="surface grid min-w-0 gap-6 p-6">
       <h2 className="text-xl font-semibold">이번 점검 남기기</h2>
       <fieldset disabled={command.pending} className="grid min-w-0 gap-6">
         <TextField name="current" label="지금 생각" required />

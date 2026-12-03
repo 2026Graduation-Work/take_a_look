@@ -60,9 +60,10 @@ export function PriceMovement({ result, original, correction, stockName, embedde
   const [expanded, setExpanded] = useState(false);
   const effective = correction?.price_result ?? result;
   const calculation = effective?.status === "available" && (
-    <div className="grid gap-2 pt-2">
+    <div className="grid gap-2">
+      <p className="font-medium">계산 근거</p>
       <p className="text-sm text-body">
-        같은 가격 자료에서 시작 종가 {formatWon(effective.start_close)}와 끝 종가 {formatWon(effective.end_close)}를 비교해요.
+        같은 가격 자료에서 시작 종가 {formatWon(effective.start_close)}과 끝 종가 {formatWon(effective.end_close)}을 비교해요.
         (끝 종가 ÷ 시작 종가 − 1) × 100으로 계산하고 소수 첫째 자리까지 표시해요.
       </p>
       {effective.benchmark.status === "available" && <p className="text-sm text-body">
@@ -100,17 +101,7 @@ export function PriceMovement({ result, original, correction, stockName, embedde
                 )}
               </StatRow>
               {effective.benchmark.status !== "available" && <p className="text-sm text-body">{priceIssue(effective.benchmark)}</p>}
-              {embedded ? (
-                <div>
-                  <p className="font-medium">계산 근거</p>
-                  {calculation}
-                </div>
-              ) : (
-                <details className="disclosure">
-                  <summary>계산 근거</summary>
-                  {calculation}
-                </details>
-              )}
+              {calculation}
             </>
           ) : <p className="text-sm text-body">{effective ? priceIssue(effective) : "점검을 저장하면 비교할 가격 자료를 확인할 수 있어요."}</p>}
           {correction && (
@@ -118,7 +109,7 @@ export function PriceMovement({ result, original, correction, stockName, embedde
               <p className="font-medium">가격 정정 내역</p>
               <p className="text-sm text-body">{dateText(correction.corrected_at)}, {correction.correction_reason}</p>
               {result?.status === "available" && <p className="text-sm text-body">
-                처음 비교에 쓴 종가는 {formatWon(result.start_close)}와 {formatWon(result.end_close)}였어요.
+                처음 비교에 쓴 종가는 {formatWon(result.start_close)}과 {formatWon(result.end_close)}이었어요.
               </p>}
             </div>
           )}

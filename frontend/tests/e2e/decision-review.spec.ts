@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -47,7 +48,7 @@ async function appendReview(page: Page, thought: string, learning: string, next:
   await expect(nextCheck).toHaveValue("");
 }
 
-test("데모: 판단 원본을 보존하고 두 점검을 목록·새 탭에서 다시 읽는다", async ({ page, context }) => {
+test("데모: 판단 원본과 각 점검의 일정을 목록·새 탭에서 다시 읽는다", async ({ page, context }) => {
   const accountRequests: string[] = [];
   context.on("request", (request) => {
     if (DECISION_REST.test(request.url())) accountRequests.push(request.url());
@@ -71,22 +72,42 @@ test("데모: 판단 원본을 보존하고 두 점검을 목록·새 탭에서 
   await expect(page.getByText("다온전자", { exact: true })).toHaveCount(0);
 
   await appendReview(page, "비용은 한 번 더 확인할래요.", "당시 읽지 않은 자료가 있었어요.", "다음 보고서에서 비용을 다시 볼래요.");
+  await page.getByRole("radio", { name: "일정 바꾸기" }).check();
+  await page.getByLabel("다시 볼 날짜", { exact: true }).fill("2027-02-12");
   await appendReview(page, "무료 자료에서 추세를 봤어요.", "기간에 따라 비교 값이 달랐어요.", "같은 분기끼리 비교할래요.", "새로 읽은 분기 보고서");
+  await page.getByRole("radio", { name: "일정 바꾸기" }).check();
+  await page.getByRole("checkbox", { name: "날짜 대신 조건 남기기" }).check();
+  await page.getByRole("textbox", { name: "다시 볼 조건" }).fill("새 보고서가 나오면");
+  await appendReview(page, "발표 일정을 기다려요.", "", "공시 일정을 봐요.");
+  await page.getByRole("radio", { name: "일정 해제" }).check();
+  await appendReview(page, "당분간 지켜봐요.", "", "다음에 같은 분기끼리 비교해요.");
   const savedUrl = page.url();
   await page.goto(REVIEW);
   await page.getByRole("link", { name: /삼성전자/, exact: false }).click();
   await expect(page).toHaveURL(savedUrl);
   await expect(page.getByText(ORIGINAL, { exact: true })).toBeVisible();
   await expect(page.getByText("당시 읽은 실적 안내", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("새로 읽은 분기 보고서", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("같은 분기끼리 비교할래요.", { exact: true }).first()).toBeVisible();
-  await page.getByRole("region", { name: "저장한 점검" }).getByText(/^점검 1,/).click();
-  await expect(page.getByText("다음 보고서에서 비용을 다시 볼래요.", { exact: true })).toBeVisible();
+  const history = page.getByRole("region", { name: "저장한 점검" });
+  await history.getByRole("button", { name: /이전 점검 더 보기/ }).click();
+  for (const [ordinal, action, detail] of [
+    [1, "일정 유지", "2026.01.01"],
+    [2, "일정 변경", "2027.02.12"],
+    [3, "일정 변경", "새 보고서가 나오면"],
+    [4, "일정 해제", "정해 둔 일정이 없어요."],
+  ] as const) {
+    const summary = page.getByText(new RegExp(`^점검 ${ordinal},`));
+    const entry = history.locator("details").filter({ has: summary });
+    await summary.click();
+    await expect(entry.getByText(action, { exact: true })).toBeVisible();
+    await expect(entry.getByText(detail, { exact: false })).toBeVisible();
+  }
+  await expect(history.getByText("새로 읽은 분기 보고서", { exact: true })).toBeVisible();
+  await expect(history.getByText("다음 보고서에서 비용을 다시 볼래요.", { exact: true })).toBeVisible();
 
   const secondTab = await context.newPage();
   await secondTab.goto(savedUrl);
   await expect(secondTab.getByText(ORIGINAL, { exact: true })).toBeVisible();
-  await expect(secondTab.getByText("같은 분기끼리 비교할래요.", { exact: true }).first()).toBeVisible();
+  await expect(secondTab.getByText("다음에 같은 분기끼리 비교해요.", { exact: true }).first()).toBeVisible();
   await secondTab.reload();
   await expect(secondTab.getByText(ORIGINAL, { exact: true })).toBeVisible();
   await expect(secondTab.getByRole("textbox", { name: "지금 생각", exact: true })).toHaveValue("");
@@ -101,6 +122,64 @@ test("데모: 판단 원본을 보존하고 두 점검을 목록·새 탭에서 
   await page.goto(REVIEW);
   await expect(page.getByRole("link", { name: /삼성전자/ })).toHaveCount(0);
   expect(accountRequests).toEqual([]);
+});
+
+test("데모: 작성 중 기록 목록을 열 때 취소하면 초안을 보존한다", async ({ page }) => {
+  await startDemo(page);
+  await page.goto(SAMSUNG_REVIEW);
+  const list = page.getByRole("link", { name: "기록 목록", exact: true });
+  const expectation = page.getByRole("textbox", { name: "투자 전에 기대한 점", exact: true });
+  await expectation.fill(ORIGINAL);
+  const cancelCreate = page.waitForEvent("dialog").then((dialog) => dialog.dismiss());
+  await Promise.all([cancelCreate, list.click()]);
+  await expect(page).toHaveURL(SAMSUNG_REVIEW);
+  await expect(expectation).toHaveValue(ORIGINAL);
+  const discardCreate = page.waitForEvent("dialog").then((dialog) => dialog.accept());
+  await Promise.all([discardCreate, list.click()]);
+  await expect(page).toHaveURL(REVIEW);
+  await page.goto(SAMSUNG_REVIEW);
+  await expect(expectation).toHaveValue("");
+
+  await expectation.fill(ORIGINAL);
+  await page.getByRole("button", { name: "판단 기록 저장" }).click();
+  await expect(page).toHaveURL(DECISION_URL);
+  const savedUrl = page.url();
+  const thought = page.getByRole("textbox", { name: "지금 생각", exact: true });
+  await thought.fill("다음 보고서에서 비용을 볼래요.");
+  const cancelReview = page.waitForEvent("dialog").then((dialog) => dialog.dismiss());
+  await Promise.all([cancelReview, list.click()]);
+  await expect(page).toHaveURL(savedUrl);
+  await expect(thought).toHaveValue("다음 보고서에서 비용을 볼래요.");
+  const cancelDashboard = page.waitForEvent("dialog").then((dialog) => dialog.dismiss());
+  await Promise.all([cancelDashboard, page.getByRole("link", { name: "대시보드", exact: true }).click()]);
+  await expect(page).toHaveURL(savedUrl);
+  await expect(thought).toHaveValue("다음 보고서에서 비용을 볼래요.");
+  const discardReview = page.waitForEvent("dialog").then((dialog) => dialog.accept());
+  await Promise.all([discardReview, list.click()]);
+  await expect(page).toHaveURL(REVIEW);
+  await page.getByRole("link", { name: /삼성전자/ }).click();
+  await expect(thought).toHaveValue("");
+});
+
+test("데모: 본문·조건·자료 이름·주소 입력의 글자 수 경계를 지킨다", async ({ page }) => {
+  await startDemo(page);
+  await page.goto(SAMSUNG_REVIEW);
+  await page.getByText("직접 확인한 자료", { exact: true }).click();
+  for (const [label, value] of [
+    ["기대와 다른 상황", "가".repeat(599) + "x"],
+    ["다시 볼 조건", "가".repeat(239) + "x"],
+    ["자료 이름", "가".repeat(159) + "x"],
+    ["자료 주소", "https://example.com/".padEnd(499, "a") + "x"],
+  ] as const) {
+    const field = page.getByRole("textbox", { name: label, exact: true });
+    const belowLimit = value.slice(0, -1);
+    await field.fill(belowLimit);
+    await expect(field).toHaveValue(belowLimit);
+    await field.press("x");
+    await expect(field).toHaveValue(value);
+    await field.press("x");
+    await expect(field).toHaveValue(value);
+  }
 });
 
 test("데모: 기존 메모는 사용자가 복사하고 저장할 때만 판단 기록에 남는다", async ({ page }) => {
@@ -152,7 +231,8 @@ test("데모: 저장한 계정을 확인할 수 없는 브라우저 메모는 �
   await expect(page.getByText(oldNote, { exact: true })).toHaveCount(0);
 });
 
-test("데모: 비교형 예시는 당시 자료·지금 자료와 가격 변화를 따로 보여 준다", async ({ page }) => {
+test("데모: 휴대전화에서도 보고서 수치를 한 행에서 비교하고 가격은 따로 읽는다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await startDemo(page);
   await page.goto(REVIEW);
   await page.getByRole("button", { name: "예시 기록 보기", exact: true }).click();
@@ -163,30 +243,87 @@ test("데모: 비교형 예시는 당시 자료·지금 자료와 가격 변화�
     .getByText("2026년 2분기 보고서", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "지금 판단과 자료" })
     .getByText("2026년 3분기 보고서", { exact: true })).toBeVisible();
+  const comparison = page.getByRole("table", { name: "가상 보고서 비교" });
+  for (const [label, past, now] of [
+    ["매출 증가율", "12%", "6%"],
+    ["영업이익률", "10%", "8%"],
+  ] as const) {
+    const row = comparison.getByRole("row").filter({ hasText: label });
+    const pastCell = row.getByRole("cell", { name: past, exact: true });
+    const nowCell = row.getByRole("cell", { name: now, exact: true });
+    await expect(pastCell).toBeVisible();
+    await expect(nowCell).toBeVisible();
+    const [pastBox, nowBox] = await Promise.all([pastCell.boundingBox(), nowCell.boundingBox()]);
+    assert(pastBox && nowBox, "비교 수치 두 칸에 표시 영역이 있어야 해요.");
+    expect(pastBox.y).toBe(nowBox.y);
+    expect(pastBox.x + pastBox.width).toBeLessThanOrEqual(nowBox.x);
+  }
+  const comparisonBox = await comparison.boundingBox();
+  const editorBox = await page.getByRole("heading", { name: "이번 점검 남기기" }).boundingBox();
+  assert(comparisonBox && editorBox, "비교 표와 점검 작성란에 표시 영역이 있어야 해요.");
+  expect(comparisonBox.y + comparisonBox.height).toBeLessThan(editorBox.y);
   await expect(page.getByText("+4.0%", { exact: true })).not.toBeVisible();
   await page.getByRole("button", { name: "가격 변화", exact: true }).click();
   await expect(page.getByText("+4.0%", { exact: true })).toBeVisible();
   await expect(page.getByText("+6.0%", { exact: true })).toBeVisible();
   await expect(page.getByText(/계좌 수익률/)).toBeVisible();
+  await expect(page.getByText("계산 근거", { exact: true })).toBeVisible();
+  await expect(page.getByText(/50,000원과 끝 종가 52,000원을/)).toBeVisible();
 
-  await appendReview(page, "처음 보던 지표를 계속 확인할래요.", "가격과 자료를 따로 살펴봤어요.", "다음 분기 매출을 볼래요.");
+  await appendReview(page, "처음 보던 지표를 계속 확인할래요.", "가격과 자료를 따로 살펴봤어요.", "다음 분기 매출을 볼래요.", "내가 읽은 공시");
+  const current = page.getByRole("region", { name: "지금 판단과 자료" });
+  await expect(current.getByText("내가 읽은 공시", { exact: true })).toBeVisible();
+  await expect(current.getByText("직접 남긴 자료", { exact: true })).toBeVisible();
+  await expect(current.getByText("가상 보고서", { exact: true })).toHaveCount(0);
   const history = page.getByRole("region", { name: "저장한 점검" });
-  await expect(history.getByText(/^점검 2,/)).toBeVisible();
+  await history.getByText(/^점검 2,/).click();
+  await expect(history.getByText("직접 남긴 자료", { exact: true })).toBeVisible();
   await history.getByText(/^점검 1,/).click();
+  await expect(history.getByText("가상 보고서", { exact: true })).toBeVisible();
   await expect(history.getByText("+4.0%", { exact: true })).toBeVisible();
   await expect(history.getByText("+6.0%", { exact: true })).toBeVisible();
+});
+
+test("로그인: 같은 종목을 다시 확인하고 누적 판단 기록 한도 안내를 읽는다", async ({ page }) => {
+  const profile = JSON.parse(readFileSync(path.resolve(process.cwd(), "../schema/profiling_output.v1_1.example.json"), "utf8"));
+  await mockSupabaseAuth(page, { profile });
+  let stockAvailable = false;
+  await page.route(/\/rest\/v1\/stocks\?.*code=eq\.005930/, (route) => stockAvailable ?
+    route.fulfill({ json: [{ code: "005930", name: "삼성전자" }] }) :
+    route.fulfill({ status: 503, json: { message: "e2e stock unavailable" } }),
+  );
+  await page.route(/\/rest\/v1\/rpc\/create_decision_record$/, (route) =>
+    route.fulfill({ json: { status: "lifetime_id_limit" } }),
+  );
+
+  await signUp(page, "decision-review-limit@example.com");
+  await page.goto(SAMSUNG_REVIEW);
+  await expect(page.getByRole("alert").filter({ hasText: "잠시 뒤 다시 시도해 주세요" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("textbox", { name: "종목 코드" })).toHaveValue("005930");
+  stockAvailable = true;
+  await page.getByRole("button", { name: "종목 확인" }).click();
+  await expect(page.getByRole("heading", { name: "삼성전자 판단 기록" })).toBeVisible();
+  await expect(page).toHaveURL(SAMSUNG_REVIEW);
+
+  const expectation = page.getByRole("textbox", { name: "투자 전에 기대한 점", exact: true });
+  await expectation.fill(ORIGINAL);
+  await page.getByRole("button", { name: "판단 기록 저장" }).click();
+  const quotaNotice = page.getByRole("alert").filter({ hasText: "만들 수 있는 판단 기록 수의 한도에 닿았어요" });
+  await expect(quotaNotice).toContainText("삭제한 기록도 이 한도에 포함돼요.");
+  await expect(expectation).toHaveValue(ORIGINAL);
 });
 
 test("로그인: 판단 기록 저장 실패 시 입력을 보존하고 서버 재시도 뒤 다시 읽는다", async ({ page }) => {
   const profile = JSON.parse(readFileSync(path.resolve(process.cwd(), "../schema/profiling_output.v1_1.example.json"), "utf8"));
   await mockSupabaseAuth(page, { profile });
   const namespace = randomUUID();
-  const attempts: string[] = [];
+  const attempts: { id: string; sourceUrl: string }[] = [];
   let available = false;
   await page.route(DECISION_REST, async (route) => {
     const request = route.request();
     if (request.url().endsWith("/rpc/create_decision_record") && request.method() === "POST") {
-      attempts.push(request.postDataJSON().p_id);
+      const { p_id, p_input } = request.postDataJSON();
+      attempts.push({ id: p_id, sourceUrl: p_input.evidence.url });
       if (!available) {
         return route.fulfill({ status: 503, json: { message: "e2e write unavailable" } });
       }
@@ -202,6 +339,9 @@ test("로그인: 판단 기록 저장 실패 시 입력을 보존하고 서버 �
   const expectation = page.getByRole("textbox", { name: "투자 전에 기대한 점", exact: true });
   const save = page.getByRole("button", { name: "판단 기록 저장", exact: true });
   await expectation.fill(ORIGINAL);
+  await page.getByText("직접 확인한 자료", { exact: true }).click();
+  await page.getByRole("textbox", { name: "자료 이름", exact: true }).fill("실적 공시");
+  await page.getByRole("textbox", { name: "자료 주소", exact: true }).fill("HTTPS://EXAMPLE.COM/");
   await save.click();
   await expect(page.getByRole("alert").filter({ hasText: "저장 결과를 확인하지 못했어요" })).toBeVisible();
   await expect(page).toHaveURL(SAMSUNG_REVIEW);
@@ -211,9 +351,11 @@ test("로그인: 판단 기록 저장 실패 시 입력을 보존하고 서버 �
   await save.click();
   await expect(page).toHaveURL(DECISION_URL);
   expect(attempts.length).toBeGreaterThanOrEqual(2);
-  expect(attempts[0]).toMatch(/^[0-9a-f-]{36}$/);
-  expect(new Set(attempts).size).toBe(1);
+  expect(attempts[0].id).toMatch(/^[0-9a-f-]{36}$/);
+  expect(new Set(attempts.map(({ id }) => id)).size).toBe(1);
+  expect(new Set(attempts.map(({ sourceUrl }) => sourceUrl))).toEqual(new Set(["https://example.com/"]));
   await expect(page.getByText(ORIGINAL, { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "원자료 열기" })).toHaveAttribute("href", "https://example.com/");
   await appendReview(page, "비용 자료를 더 보려고 해요.", "분기마다 다르게 보였어요.", "다음 분기 같은 지표를 확인할래요.");
   const savedUrl = page.url();
   await page.reload();

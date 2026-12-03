@@ -17,6 +17,7 @@ const ERRORS: Record<string, string> = {
   record_deleted: "이미 지운 판단 기록이에요.",
   not_enabled: "계정에 판단 기록을 저장하는 기능은 준비 중이에요.",
   quota_exceeded: "저장할 수 있는 기록이나 내용의 한도에 닿았어요. 글을 줄이거나 지난 기록을 정리해 주세요.",
+  lifetime_id_limit: "만들 수 있는 판단 기록 수의 한도에 닿았어요. 삭제한 기록도 이 한도에 포함돼요.",
   legacy_source_changed: "기존 메모가 바뀌었어요. 다시 확인한 뒤 복사해 주세요.",
   legacy_source_missing: "기존 메모를 찾지 못했어요. 다시 확인해 주세요.",
   legacy_source_duplicate: "이 버전의 메모는 이미 판단 기록에 복사했어요.",
@@ -76,8 +77,25 @@ export function useUnsavedDraft(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    const confirmNavigation = (event: MouseEvent) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+        !(event.target instanceof Element)) return;
+      const link = event.target.closest<HTMLAnchorElement>("a[href]");
+      if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+      const { origin, pathname, search } = window.location;
+      const destination = new URL(link.href);
+      if (destination.origin !== origin || (destination.pathname === pathname && destination.search === search)) return;
+      if (!window.confirm("저장하지 않은 내용이 지워져요. 다른 화면으로 이동할까요?")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    document.addEventListener("click", confirmNavigation, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", confirmNavigation, true);
+    };
   }, [enabled]);
 }
 
@@ -144,12 +162,13 @@ export function SourceFields() {
 
 export function readSource(data: FormData): Source | undefined {
   const title = formText(data, "source-title");
-  const url = formText(data, "source-url");
+  const address = formText(data, "source-url");
   const note = formText(data, "source-note");
-  if (!title && !url && !note) return undefined;
+  if (!title && !address && !note) return undefined;
   if (!title) throw new Error("직접 확인한 자료의 이름을 적어 주세요.");
-  if (url && !safeSourceUrl(url)) throw new Error("자료 주소는 http 또는 https로 시작해야 해요.");
-  return { origin: "user", title, url: url || null, note: note || null };
+  const url = safeSourceUrl(address);
+  if (address && !url) throw new Error("자료 주소는 http 또는 https로 시작해야 해요.");
+  return { origin: "user", title, url, note: note || null };
 }
 
 export function SaveNotice({ message, children }: { message?: string; children?: ReactNode }) {
