@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { changeMeta, formatSignedPercent, MARKET_CONDITION_META } from "@/lib/display";
 import { loadLatestMarketStatus, marketFxDisplay, staleLabel } from "@/lib/market-status";
 import MarketDetail from "./market-detail";
@@ -57,6 +57,13 @@ export function useMarketStatus(snapshot: MarketStatus): MarketStatus {
 export default function MarketStatusBar({ status: snapshot }: { status: MarketStatus }) {
   const status = useMarketStatus(snapshot);
   const { state } = useOnboarding();
+  const [activeDetail, setActiveDetail] = useState<"fx" | "index" | null>(null);
+  const setFxOpen = useCallback((open: boolean) => {
+    setActiveDetail(current => open ? "fx" : current === "fx" ? null : current);
+  }, []);
+  const setIndexOpen = useCallback((open: boolean) => {
+    setActiveDetail(current => open ? "index" : current === "index" ? null : current);
+  }, []);
   const fx = state.status === "ready" && state.mode === "demo" ? marketFxDisplay(status.usdKrw) : null;
   const stale = staleLabel(status.date);
   const meta = MARKET_CONDITION_META[status.condition];
@@ -82,6 +89,7 @@ export default function MarketStatusBar({ status: snapshot }: { status: MarketSt
               <MarketDetail
                 className="w-fit"
                 title="원/달러 설명"
+                openState={{ open: activeDetail === "fx", onOpenChange: setFxOpen }}
                 label={
                   <>
                     <span className="text-muted">원/달러</span>{" "}
@@ -102,6 +110,7 @@ export default function MarketStatusBar({ status: snapshot }: { status: MarketSt
         )}
         {real ? (
           <MarketDetail
+            openState={{ open: activeDetail === "index", onOpenChange: setIndexOpen }}
             label={
               <>
                 시장 흔들림 <Level score={status.volatilityScore} />
