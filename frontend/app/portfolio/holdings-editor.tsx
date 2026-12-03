@@ -9,6 +9,7 @@ import SiteHeader from "../components/site-header";
 import { WatchlistEditor } from "../components/stock-marks";
 import { useOnboarding } from "../components/onboarding-provider";
 import HoldingsForm, { HOLDINGS_INTRO } from "./holdings-form";
+import HoldingsOverview from "./holdings-overview";
 import { loadLatestCloses, type LatestCloses } from "@/lib/latest-closes";
 import { getSupabaseClient } from "@/lib/supabase";
 import { holdingInputError } from "@/lib/holdings-rules";
@@ -62,16 +63,19 @@ function AccountHoldingsEditor({
         }));
 
   const [rows, setRows] = useState<SavedHolding[]>(initial);
-  const codeKey = rows.map(({ code }) => code).join(",");
-  const [closes, setCloses] = useState<LatestCloses>(new Map());
+  const [baseline, setBaseline] = useState<SavedHolding[]>(initial);
+  const codeKey = [...new Set([...rows, ...baseline].map(({ code }) => code))].sort().join(",");
+  const [quotes, setQuotes] = useState<{ codes: string[]; closes: LatestCloses } | null>(null);
   useEffect(() => {
     let active = true;
-    void loadLatestCloses(getSupabaseClient(), codeKey ? codeKey.split(",") : []).then((next) => active && setCloses(next));
+    const codes = codeKey ? codeKey.split(",") : [];
+    void loadLatestCloses(getSupabaseClient(), codes).then((closes) => {
+      if (active) setQuotes({ codes, closes });
+    });
     return () => {
       active = false;
     };
   }, [codeKey]);
-  const [baseline, setBaseline] = useState<SavedHolding[]>(initial);
   const dirty = JSON.stringify(rows) !== JSON.stringify(baseline);
 
   // 새로고침·탭 닫기 때만 막는다. ponytail: 앱 안 링크 이동은 못 막음, 필요해지면 라우터 가드 추가
@@ -157,7 +161,7 @@ function AccountHoldingsEditor({
             </>}
           </div>
         ) : (
-          <HoldingsForm key={formVersion} rows={rows} onRowsChange={changeRows} catalog={catalog} supabaseMode={supabaseMode} closes={closes} />
+          <HoldingsForm key={formVersion} rows={rows} onRowsChange={changeRows} catalog={catalog} supabaseMode={supabaseMode} closes={quotes?.closes ?? new Map()} />
         )}
 
         {saveError && (
@@ -189,6 +193,12 @@ function AccountHoldingsEditor({
           </button>
         </div>
 
+        {loaded && (
+          <HoldingsOverview
+            holdings={baseline}
+            closes={quotes && baseline.every(({ code }) => quotes.codes.includes(code)) ? quotes.closes : null}
+          />
+        )}
         <WatchlistEditor />
       </div>
       </main>
