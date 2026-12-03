@@ -31,6 +31,110 @@ const PUBLIC_CATALOG = [
 const BASIS_CODE = "000660";
 const NO_BASIS_CODE = "051910";
 
+const decisionAccounts = new Map();
+const decisionQuestions = [
+  ["purpose", "돈을 쓸 시기와 투자 기간을 생각했나요?"],
+  ["source", "회사에서 낸 자료를 직접 확인했나요?"],
+  ["contrary", "기대와 다른 자료도 찾아봤나요?"],
+  ["risk", "가격이 내려갈 때 감당할 범위를 정했나요?"],
+  ["recheck", "언제, 무엇을 다시 볼지 정했나요?"],
+];
+
+function decisionChecklist(questions, selfReport = []) {
+  return questions.map(({ id, question }) => ({
+    id, question, answer: selfReport.find((item) => item.id === id)?.answer ?? "not_answered",
+  }));
+}
+
+async function serveDecisionRequest(request, response, url, headers) {
+  const send = (body, status = 200) => {
+    response.writeHead(status, headers);
+    response.end(JSON.stringify(body));
+  };
+  const owner = request.headers.authorization?.match(/^Bearer access-(.+)$/)?.[1];
+  const namespace = request.headers["x-e2e-decision-namespace"];
+  const endpoint = url.pathname.slice("/rest/v1/".length);
+  if (!owner || typeof namespace !== "string") return send({ code: "42501", message: "decision account required" }, 401);
+  const key = JSON.stringify([namespace, owner]);
+  if (!decisionAccounts.has(key)) decisionAccounts.set(key, { records: new Map(), reviews: new Map() });
+  const { records, reviews } = decisionAccounts.get(key);
+
+  if (request.method === "GET") {
+    const readRecords = endpoint === "decision_records";
+    const afterOrdinal = Number(url.searchParams.get("ordinal")?.replace(/^gt\./, "") ?? 0);
+    const descending = url.searchParams.get("order")?.startsWith("ordinal.desc");
+    const rows = readRecords
+      ? [...records.values()].sort((a, b) => b.recorded_at.localeCompare(a.recorded_at) || b.id.localeCompare(a.id))
+      : [...reviews.values()].flat().filter(({ ordinal }) => ordinal > afterOrdinal)
+          .sort((a, b) => descending ? b.ordinal - a.ordinal : a.ordinal - b.ordinal);
+    const filters = ["id", "decision_id", "stock_code", "kind"].flatMap((column) => {
+      const filter = url.searchParams.get(column);
+      return filter?.startsWith("eq.") ? [[column, filter.slice(3)]] : [];
+    });
+    const columns = url.searchParams.get("select")?.split(",").map((column) => column.trim());
+    const filtered = rows.filter((row) => filters.every(([column, value]) => row[column] === value));
+    const limited = url.searchParams.has("limit") ? filtered.slice(0, Number(url.searchParams.get("limit"))) : filtered;
+    const projected = columns && !columns.includes("*")
+      ? limited.map((row) => Object.fromEntries(columns.map((column) => [column, row[column]])))
+      : limited;
+    return send(request.headers.accept === "application/vnd.pgrst.object+json" ? projected[0] ?? null : projected);
+  }
+  if (request.method !== "POST" || !endpoint.startsWith("rpc/")) {
+    return send({ code: "42501", message: "use a decision RPC" }, 403);
+  }
+
+  try {
+    let body = "";
+    for await (const chunk of request) body += chunk;
+    const { p_expected_auth_uid, p_id, p_decision_id, p_expected_latest_id, p_input = {} } = JSON.parse(body);
+    const now = new Date().toISOString();
+    if (endpoint === "rpc/preview_decision_price") return send({ status: "missing", reason: "no_rows" });
+    if (p_expected_auth_uid !== owner) return send({ status: "auth_changed" });
+    const saved = { status: "saved", id: p_id, version: 1 };
+    if (endpoint === "rpc/create_decision_record") {
+      if (!records.has(p_id)) {
+        const stock = PUBLIC_CATALOG.find(({ code }) => code === p_input.stock_code);
+        if (!stock) return send({ status: "invalid_input" });
+        records.set(p_id, {
+          id: p_id, recorded_at: now, stock_code: stock.code, stock_name: stock.name,
+          schema_version: 1, checklist_version: 1, expectation: p_input.expectation,
+          contrary: p_input.contrary ?? null, recheck: p_input.recheck ?? { kind: "none" },
+          checklist: decisionChecklist(decisionQuestions.map(([id, question]) => ({ id, question })), p_input.self_report),
+          evidence: p_input.evidence ?? null, price_snapshot: { status: "missing", reason: "no_rows" },
+          legacy_note_updated_at: null,
+        });
+      }
+      return send(saved);
+    }
+    const record = records.get(p_decision_id);
+    if (!record) return send({ status: "not_found" });
+    const entries = reviews.get(p_decision_id) ?? [];
+    if (entries.some(({ id }) => id === p_id)) return send(saved);
+    if ((entries.at(-1)?.id ?? null) !== p_expected_latest_id) return send({ status: "conflict" });
+    if (endpoint === "rpc/add_decision_review") {
+      entries.push({
+        id: p_id, decision_id: p_decision_id, ordinal: entries.length + 1, kind: "review", reviewed_at: now,
+        current_thought: p_input.current_thought, learning: p_input.learning ?? null, next_check: p_input.next_check,
+        checklist: decisionChecklist(record.checklist, p_input.self_report),
+        recheck_update: p_input.recheck_update, recheck: p_input.recheck ?? null, evidence: p_input.evidence ?? null,
+        price_result: { status: "missing", reason: "baseline_unavailable" },
+        corrects_id: null, corrected_at: null, correction_reason: null,
+        amends_target_kind: null, amends_id: null, amend_reason: null,
+      });
+      reviews.set(p_decision_id, entries);
+      return send(saved);
+    }
+    if (endpoint === "rpc/delete_decision_record") {
+      records.delete(p_decision_id);
+      reviews.delete(p_decision_id);
+      return send({ status: "deleted", id: p_decision_id, version: 1 });
+    }
+    return send({ code: "PGRST202", message: "RPC fixture missing" }, 404);
+  } catch {
+    return send({ message: "invalid decision fixture request" }, 400);
+  }
+}
+
 createServer((request, response) => {
   const rest = request.url?.startsWith("/rest/v1/");
   const headers = {
@@ -44,9 +148,13 @@ createServer((request, response) => {
     response.end();
     return;
   }
+  const url = new URL(request.url || "/", "http://localhost");
+  if (/^\/rest\/v1\/(?:decision_records|decision_reviews|rpc\/(?:create_decision_record|add_decision_review|correct_decision_price|delete_decision_record|preview_decision_price))$/.test(url.pathname)) {
+    void serveDecisionRequest(request, response, url, headers);
+    return;
+  }
   response.writeHead(rest ? 200 : 404, headers);
   const chart = request.url?.startsWith("/rest/v1/latest_chart_signal_snapshots?");
-  const url = new URL(request.url || "/", "http://localhost");
   const sentiment = sentimentHistoryFixture(url);
   const priceEvents = process.env.PRICE_EVENTS_FIXTURE === "1" ? priceEventsFixture(url) : null;
   const basisFixture = url.searchParams.get("stock_code") === `eq.${BASIS_CODE}` || url.searchParams.get("code") === `eq.${BASIS_CODE}`;

@@ -13,6 +13,7 @@ export interface WatchedStock {
 export interface StockNote {
   text: string;
   updatedAt: string; // ISO
+  demoSession?: string;
 }
 type Mode = OnboardingState["mode"];
 
@@ -33,6 +34,13 @@ function write(key: string, value: unknown): void {
 
 const readWatchlist = (): WatchedStock[] => read(STORAGE_KEYS.watchlist, []);
 const readNotes = (): Record<string, StockNote> => read(STORAGE_KEYS.stockNotes, {});
+
+export function readDemoStockNote(code: string): StockNote | null {
+  const session = window.localStorage.getItem(STORAGE_KEYS.demoSession);
+  const note = readNotes()[code];
+  if (!session || note?.demoSession !== session || typeof note.text !== "string" || typeof note.updatedAt !== "string") return null;
+  return { text: note.text, updatedAt: note.updatedAt };
+}
 
 // useSyncExternalStore는 같은 값에 같은 스냅숏을 요구해서 두 키의 문자열을 그대로 쓴다.
 function getMarksSnapshot(): string {
@@ -123,6 +131,7 @@ export async function saveNote(code: string, text: string, mode: Mode): Promise<
   const trimmed = text.trim().slice(0, 1000);
   const notes = readNotes();
   const updatedAt = new Date().toISOString();
+  const demoSession = mode === "demo" ? window.localStorage.getItem(STORAGE_KEYS.demoSession) : null;
   const user = await appUser(mode);
   if (user) {
     const table = user.client.from("stock_notes");
@@ -134,7 +143,8 @@ export async function saveNote(code: string, text: string, mode: Mode): Promise<
       : await table.delete().eq("user_id", user.userId).eq("stock_code", code);
     if (!missingTable(error)) assertOk(error, "판단 메모 저장");
   }
-  if (trimmed) notes[code] = { text: trimmed, updatedAt };
+  if (demoSession && demoSession !== window.localStorage.getItem(STORAGE_KEYS.demoSession)) return;
+  if (trimmed) notes[code] = { text: trimmed, updatedAt, ...(demoSession ? { demoSession } : {}) };
   else delete notes[code];
   write(STORAGE_KEYS.stockNotes, notes);
 }
