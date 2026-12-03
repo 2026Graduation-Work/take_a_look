@@ -395,7 +395,6 @@ begin
     return provenance || '{"status":"error","reason":"invalid_response"}'::jsonb;
   end if;
 
-  end_date := coalesce(p_end_date, source_row.as_of);
   for bar in select value from jsonb_array_elements(history) loop
     if not decision_review_private.valid_date(bar->>'date')
       or jsonb_typeof(bar->'close') is distinct from 'number'
@@ -417,15 +416,13 @@ begin
       start_close := close_price;
       start_volume := volume;
     end if;
-    if bar_date = end_date then
+    if p_end_date is null or bar_date = p_end_date then
       end_close := close_price;
       end_volume := volume;
     end if;
   end loop;
 
-  if last_date <> source_row.as_of then
-    return provenance || '{"status":"error","reason":"invalid_response"}'::jsonb;
-  end if;
+  end_date := coalesce(p_end_date, last_date);
   missing_reason := case
     when p_start_date = end_date then 'no_new_observation'
     when p_start_date > end_date then 'invalid_range'
@@ -605,7 +602,10 @@ begin
   candidate.payload_bytes := decision_review_private.payload_bytes(to_jsonb(candidate));
 
   select * into usage from decision_review_private.account_usage(owner_id);
-  if (usage.active_records < limits.active_records and usage.total_records < limits.total_record_ids
+  if (usage.total_records < limits.total_record_ids) is not true then
+    return '{"status":"lifetime_id_limit"}'::jsonb;
+  end if;
+  if (usage.active_records < limits.active_records
     and candidate.payload_bytes <= limits.row_bytes
     and usage.account_bytes + candidate.payload_bytes <= limits.account_bytes) is not true
   then
