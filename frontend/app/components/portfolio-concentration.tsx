@@ -91,7 +91,7 @@ export default function PortfolioConcentration({ summary, source }: { summary: S
                     <Stat inline label={<span className="sr-only">비중</span>} value={formatWeight(weight)} />
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-track" aria-hidden="true">
-                    <div className="h-full rounded-full bg-brand-accent" style={{ width: `${weight * 100}%` }} />
+                    <div className="h-full rounded-full bg-body" style={{ width: `${weight * 100}%` }} />
                   </div>
                 </li>
               ))}
@@ -111,7 +111,7 @@ export default function PortfolioConcentration({ summary, source }: { summary: S
           <details className="disclosure">
             <summary>계산 근거</summary>
             <div className="flex flex-col gap-2 text-sm text-body">
-              <p className="m-0">수량에 종가를 곱해 종목별 평가금액을 구했어요. 각 종목의 평가금액을 전체 평가금액으로 나눈 값이 비중이에요.</p>
+              <p className="m-0">수량에 종가를 곱해 종목별 평가금액을 구했어요. 비중은 각 종목의 평가금액을 종가를 확인한 종목의 평가금액 합으로 나눈 값이에요.</p>
               <p className="m-0">실질 종목 수는 각 비중을 제곱해 더한 뒤, 1을 그 합으로 나눈 값이에요.</p>
             </div>
           </details>

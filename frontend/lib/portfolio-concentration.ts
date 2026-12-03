@@ -78,6 +78,7 @@ export function summarizeConcentration(
   const topWeight = priced.slice(0, TOP_HOLDING_COUNT).reduce((sum, { amount }) => sum + amount, 0) / total;
   const sumOfSquaredWeights = weights.reduce((sum, { weight }) => sum + weight ** 2, 0);
   const dates = priced.flatMap(({ asOf }) => asOf === null ? [] : [asOf]).sort();
+  const comparisonScope = excludedCount > 0 ? "종가를 확인한 종목 중" : "지금은";
 
   return {
     kind: "available",
@@ -99,7 +100,7 @@ export function summarizeConcentration(
     },
     asOf: dates.length === priced.length ? { from: dates[0], to: dates[dates.length - 1] } : null,
     comparison: concentrationRatio !== null && priced.length >= TOP_HOLDING_COUNT
-      ? `설문에서는 ${surveyAnswer(concentrationRatio)}, 지금은 상위 ${TOP_HOLDING_COUNT}종목이 ${formatWeight(topWeight)}예요.`
+      ? `설문에서는 ${surveyAnswer(concentrationRatio)}, ${comparisonScope} 상위 ${TOP_HOLDING_COUNT}종목이 ${formatWeight(topWeight)}예요.`
       : null,
   };
 }
