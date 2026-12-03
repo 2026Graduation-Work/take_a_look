@@ -1,4 +1,3 @@
-import { compareLine } from "./copy-glossary.ts";
 import type { CompanyReadingGroup } from "./evidence-reading.ts";
 import FINANCIAL_MEDIANS from "./financial-medians.json" with { type: "json" };
 import type { FinancialMetric } from "./providers/index.ts";
@@ -21,6 +20,8 @@ type FinancialMetricKey = (typeof COMPANY_FINANCIAL_GROUPS)[number]["keys"][numb
 const NO_CHANGE = 0;
 const DEBT_EQUALS_EQUITY = 100;
 const PRICE_EQUALS_BOOK = 1;
+const STORED_METRIC_SCALE = 10_000;
+const MEDIAN_TOLERANCE_PERCENT = 10;
 const MEDIANS: Partial<Record<string, { median: number }>> = FINANCIAL_MEDIANS.metrics;
 const DISPLAY_NUMBER = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1, signDisplay: "negative" });
 
@@ -28,7 +29,18 @@ export const oneDecimal = (value: number) => DISPLAY_NUMBER.format(value);
 
 export function financialComparison({ key, value, unit }: FinancialMetric): string | null {
   const median = MEDIANS[key]?.median;
-  return value === null || median === undefined ? null : compareLine(value, median, FINANCIAL_MEDIANS.basis, unit);
+  if (value === null || median === undefined) return null;
+  if (key === "debt_ratio" && value < NO_CHANGE) {
+    return `${FINANCIAL_MEDIANS.basis} 중간값을 구할 때는 자기 돈이 0보다 큰 회사만 넣어서 이 부채비율과 비교하기 어려워요.`;
+  }
+
+  const scaledValue = Math.round(value * STORED_METRIC_SCALE);
+  const scaledMedian = Math.round(median * STORED_METRIC_SCALE);
+  const reference = `${FINANCIAL_MEDIANS.basis} 중간값 ${oneDecimal(median)}${unit}`;
+  if (Math.abs(scaledValue - scaledMedian) * 100 <= Math.abs(scaledMedian) * MEDIAN_TOLERANCE_PERCENT) {
+    return `${reference}와 비슷해요.`;
+  }
+  return `${reference}보다 ${scaledValue > scaledMedian ? "높아요" : "낮아요"}.`;
 }
 
 function compareDisplayed(value: number, boundary: number, copy: { below: string; equal: string; above: string }): string {

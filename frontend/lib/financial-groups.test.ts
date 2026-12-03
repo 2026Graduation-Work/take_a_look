@@ -49,6 +49,14 @@ test("안정성은 100%를 비교 기준으로 쓰고 음수와 결측을 구분
   }
 });
 
+test("음수 부채비율에는 코스피 중간값과 비교하기 어려운 이유를 표시한다", () => {
+  assert.equal(financialComparison(metric("debt_ratio", 50)), "코스피 중간값 96.3%보다 낮아요.");
+  assert.equal(
+    financialComparison(metric("debt_ratio", -200)),
+    "코스피 중간값을 구할 때는 자기 돈이 0보다 큰 회사만 넣어서 이 부채비율과 비교하기 어려워요.",
+  );
+});
+
 test("성장성은 지난해 같은 기간의 매출과 비교한다", () => {
   const cases = [
     [-0.1, "매출이 지난해 같은 기간보다 줄었어요."],
@@ -82,4 +90,22 @@ test("순자산 대비 주가가 없으면 이익 대비 주가를 기존 코스
   assert.equal(financialConclusion("valuation", [pbr, metric("per", null, "negative_earnings")]), "적자라 이익 대비 주가를 계산할 수 없어요.");
   assert.equal(financialConclusion("valuation", [pbr, metric("per", null)]), "주가를 이익이나 순자산과 비교할 자료가 없어요.");
   assert.equal(financialComparison(pbr), null);
+});
+
+test("이익 대비 주가의 비교 문구와 가치 결론은 코스피 중간값의 10% 경계를 포함한다", () => {
+  const pbr = metric("pbr", null);
+  const cases = [
+    [10.1069, "보다 낮아요."],
+    [10.107, "와 비슷해요."],
+    [10.1071, "와 비슷해요."],
+    [12.3529, "와 비슷해요."],
+    [12.353, "와 비슷해요."],
+    [12.3531, "보다 높아요."],
+  ] as const;
+  for (const [value, ending] of cases) {
+    const per = metric("per", value);
+    const expected = `코스피 중간값 11.2배${ending}`;
+    assert.equal(financialComparison(per), expected, String(value));
+    assert.equal(financialConclusion("valuation", [pbr, per]), `이익 대비 주가는 ${expected}`, String(value));
+  }
 });
