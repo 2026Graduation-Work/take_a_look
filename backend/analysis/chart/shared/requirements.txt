@@ -1,9 +1,9 @@
-pandas>=2.2
-numpy>=2.5.3
-pyarrow>=25.0.1
-exchange-calendars==4.13.2
-pykrx>=1.2.8
-python-dotenv>=1.0
-requests>=2.31
-PyYAML>=6.0.3
+pandas>=2.2,<3.0  # pykrx 1.2.10이 pandas<3.0을 요구
+numpy>=2.5.5
+pyarrow>=26.0.1
+exchange-calendars==4.13.3
+pykrx>=1.2.10
+python-dotenv>=1.2.4
+requests>=2.34.2
+PyYAML>=6.0.4
 tqdm>=4.70.1
