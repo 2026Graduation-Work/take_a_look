@@ -6,27 +6,28 @@ import {
   type ReviewInput, type ScheduleUpdate,
 } from "@/lib/decision-review/model";
 import { saveReview } from "@/lib/decision-review/repository";
+import { DraftFields, useDraft } from "./review-drafts";
 import {
   ChecklistFields, SaveNotice, SourceFields, TextField, checkedAnswers, errorText, fieldClass,
   formText, readSource, useCommand,
 } from "./review-fields";
 import { PricePreview } from "./review-price";
 
-export default function AddReview({ detail, identity, price, refresh, reloadPrice, onSaved, onDirtyChange }: {
+export default function AddReview({ detail, identity, price, refresh, reloadPrice, onSaved }: {
   detail: DecisionDetail;
   identity: Identity;
   price: PriceSnapshot;
   refresh: () => void;
   reloadPrice: () => void;
   onSaved: () => void;
-  onDirtyChange: (dirty: boolean) => void;
 }) {
   const [draftVersion, setDraftVersion] = useState(0);
   const [validation, setValidation] = useState("");
-  const [schedule, setSchedule] = useState<"keep" | "clear" | "set">("keep");
-  const [manual, setManual] = useState(false);
-  const [amend, setAmend] = useState("");
-  const [skip, setSkip] = useState(false);
+  const draft = useDraft("review");
+  const schedule = draft.fields.schedule === "set" || draft.fields.schedule === "clear" ? draft.fields.schedule : "keep";
+  const manual = draft.fields.manual === "true";
+  const amend = draft.fields.amend ?? "";
+  const skip = draft.fields.skip === "true";
   const command = useCommand();
   const { record, entries } = detail;
 
@@ -81,13 +82,11 @@ export default function AddReview({ detail, identity, price, refresh, reloadPric
     };
     const latest = entries.at(-1)?.id ?? null;
     setValidation("");
-    void command.run({ input, latest }, (id) => saveReview(identity, record.id, id, latest, input), () => {
-      setSchedule("keep");
-      setManual(false);
-      setAmend("");
-      setSkip(false);
-      onDirtyChange(false);
-      setDraftVersion(draftVersion + 1);
+    void command.run({ input, latest }, async (id) => {
+      await saveReview(identity, record.id, id, latest, input);
+      draft.clear();
+    }, () => {
+      setDraftVersion((version) => version + 1);
       onSaved();
     });
   }
@@ -96,8 +95,8 @@ export default function AddReview({ detail, identity, price, refresh, reloadPric
     return <p className="surface p-6 text-sm text-body">이 기록은 읽을 수 있어요. 새 점검을 저장하는 기능은 준비 중이에요.</p>;
   }
 
-  return (
-    <form key={draftVersion} onSubmit={submit} onChange={() => onDirtyChange(true)} className="surface grid min-w-0 gap-6 p-6">
+  return <DraftFields.Provider value={draft}>
+    <form key={draftVersion} onSubmit={submit} className="surface grid min-w-0 gap-6 p-6">
       <h2 className="text-xl font-semibold">이번 점검 남기기</h2>
       <fieldset disabled={command.pending} className="grid min-w-0 gap-6">
         <TextField name="current" label="지금 생각" required />
@@ -111,17 +110,18 @@ export default function AddReview({ detail, identity, price, refresh, reloadPric
             ["keep", "일정 유지"], ["clear", "일정 해제"], ["set", "일정 바꾸기"],
           ] as const).map(([value, label]) => (
             <label key={value} className="flex min-h-11 items-center gap-2">
-              <input type="radio" name="schedule" checked={schedule === value} onChange={() => setSchedule(value)} />{label}
+              <input type="radio" name="schedule" checked={schedule === value} onChange={() => draft.set("schedule", value)} />{label}
             </label>
           ))}
           {schedule === "set" && (
             <>
               <label className="flex min-h-11 items-center gap-2">
-                <input type="checkbox" checked={manual} onChange={(event) => setManual(event.currentTarget.checked)} />
+                <input type="checkbox" checked={manual} onChange={(event) => draft.set("manual", String(event.currentTarget.checked))} />
                 날짜 대신 조건 남기기
               </label>
               {manual ? <TextField name="condition" label="다시 볼 조건" required maxLength={240} /> :
-                <label className="grid min-w-0 gap-2">다시 볼 날짜<input type="date" name="date" className={fieldClass} required /></label>}
+                <label className="grid min-w-0 gap-2">다시 볼 날짜<input type="date" name="date" value={draft.fields.date ?? ""}
+                  onChange={(event) => draft.set("date", event.currentTarget.value)} className={fieldClass} required /></label>}
             </>
           )}
         </fieldset>
@@ -130,7 +130,7 @@ export default function AddReview({ detail, identity, price, refresh, reloadPric
           <div className="grid gap-4 pt-2">
             <label className="grid gap-2">
               정정할 기록
-              <select className={fieldClass} value={amend} onChange={(event) => setAmend(event.currentTarget.value)}>
+              <select className={fieldClass} value={amend} onChange={(event) => draft.set("amend", event.currentTarget.value)}>
                 <option value="">정정할 내용 없음</option>
                 <option value="record">처음 남긴 판단</option>
                 {entries.filter((entry) => entry.kind === "review").map((entry) =>
@@ -141,7 +141,7 @@ export default function AddReview({ detail, identity, price, refresh, reloadPric
             {amend && <TextField name="amend-reason" label="정정 이유" required />}
           </div>
         </details>
-        {identity.mode === "supabase" && <PricePreview price={price} skip={skip} onSkip={setSkip} onReload={reloadPrice} />}
+        {identity.mode === "supabase" && <PricePreview price={price} skip={skip} onSkip={(next) => draft.set("skip", String(next))} onReload={reloadPrice} />}
       </fieldset>
       <SaveNotice message={validation || command.issue?.message}>
         {command.issue?.status === "source_changed" && <button type="button" className="btn-text justify-self-start" onClick={reloadPrice}>새 가격 자료 확인</button>}
@@ -152,5 +152,5 @@ export default function AddReview({ detail, identity, price, refresh, reloadPric
         {command.pending ? "저장 중" : "점검 저장"}
       </button>
     </form>
-  );
+  </DraftFields.Provider>;
 }

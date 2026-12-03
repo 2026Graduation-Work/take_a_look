@@ -161,6 +161,69 @@ test("데모: 작성 중 기록 목록을 열 때 취소하면 초안을 보존�
   await expect(thought).toHaveValue("");
 });
 
+test("데모: 브라우저 뒤로 가기 뒤 같은 기록의 점검 초안을 이어 쓴다", async ({ page }) => {
+  await startDemo(page);
+  await page.goto(REVIEW);
+  await page.getByRole("button", { name: "예시 기록 보기" }).click();
+  const thought = page.getByLabel("지금 생각", { exact: true });
+  const next = page.getByLabel("다음에 확인할 점", { exact: true });
+  const list = page.getByRole("link", { name: "기록 목록", exact: true });
+  await thought.fill("다음 보고서를 기다리는 중");
+  await next.fill("계속 관찰");
+  await page.getByRole("radio", { name: "일정 바꾸기" }).check();
+  await page.getByRole("checkbox", { name: "날짜 대신 조건 남기기" }).check();
+  await page.getByRole("textbox", { name: "다시 볼 조건" }).fill("다음 보고서가 나오면");
+  const cancel = page.waitForEvent("dialog").then((dialog) => dialog.dismiss());
+  await Promise.all([list.click(), cancel]);
+  await expect(thought).toHaveValue("다음 보고서를 기다리는 중");
+
+  await page.goBack({ waitUntil: "commit" });
+  await expect(page).toHaveURL(REVIEW);
+  await page.getByRole("link", { name: /다온전자/ }).click();
+  await expect(thought).toHaveValue("다음 보고서를 기다리는 중");
+  await expect(next).toHaveValue("계속 관찰");
+  await expect(page.getByRole("textbox", { name: "다시 볼 조건" })).toHaveValue("다음 보고서가 나오면");
+  await page.getByRole("button", { name: "점검 저장", exact: true }).click();
+  await expect(thought).toHaveValue("");
+
+  await thought.fill("과거 점검 정정");
+  await next.fill("새 발표일에 확인");
+  await page.getByText("이전 기록 정정", { exact: true }).click();
+  await page.getByLabel("정정할 기록").selectOption({ label: "점검 1" });
+  await page.getByLabel("정정 이유").fill("발표일을 다시 봤어요");
+  await page.getByRole("button", { name: "점검 저장", exact: true }).click();
+  await expect(thought).toHaveValue("");
+  await page.reload();
+  const history = page.getByRole("region", { name: "저장한 점검" });
+  const summary = history.getByText(/^점검 3,/);
+  await summary.click();
+  const amendment = history.locator("details").filter({ has: page.getByText(/^점검 3,/) });
+  await expect(amendment.getByText("정정 대상", { exact: true })).toBeVisible();
+  await expect(amendment.getByText("점검 1", { exact: true })).toBeVisible();
+  await expect(amendment.getByText("발표일을 다시 봤어요", { exact: true })).toBeVisible();
+});
+
+test("데모: 저장소 쓰기가 차단돼도 목록과 상세에서 저장한 기록을 읽는다", async ({ page }) => {
+  await startDemo(page);
+  await page.goto(REVIEW);
+  await page.getByRole("button", { name: "예시 기록 보기" }).click();
+  await expect(page.getByRole("heading", { name: "다온전자 돌아보기" })).toBeVisible();
+
+  await page.evaluate(() => {
+    const transaction = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (stores, mode, options) {
+      if (this.name === "takealook-decision-demo-v1" && mode === "readwrite") {
+        throw new DOMException("Test blocks writes to the demo database", "QuotaExceededError");
+      }
+      return transaction.call(this, stores, mode, options);
+    };
+  });
+  await page.getByRole("link", { name: "기록 목록" }).click();
+  await page.getByRole("link", { name: /다온전자/ }).click();
+  await expect(page.getByRole("heading", { name: "다온전자 돌아보기" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "당시 판단과 자료" })).toContainText("제품 판매가 늘어");
+});
+
 test("데모: 본문·조건·자료 이름·주소 입력의 글자 수 경계를 지킨다", async ({ page }) => {
   await startDemo(page);
   await page.goto(SAMSUNG_REVIEW);
@@ -180,6 +243,81 @@ test("데모: 본문·조건·자료 이름·주소 입력의 글자 수 경계�
     await field.press("x");
     await expect(field).toHaveValue(value);
   }
+});
+
+test("로그인: 가격 정정과 점검을 함께 쓰면 각각의 초안을 보호한다", async ({ page }) => {
+  const profile = JSON.parse(readFileSync(path.resolve(process.cwd(), "../schema/profiling_output.v1_1.example.json"), "utf8"));
+  await mockSupabaseAuth(page, { profile });
+  const id = "a0000000-0000-4000-a000-000000000001";
+  const price = { status: "available", batch_id: "synthetic", source: "sample", basis: "adjusted_close" };
+  const snapshot = { ...price, trade_date: "2026-10-23", close: 100 };
+  const record = {
+    id, stock_code: "005930", stock_name: "검증 종목", recorded_at: "2026-10-23T09:00:00Z", schema_version: 1,
+    checklist_version: 1, expectation: "당시 자료를 보존", contrary: null, recheck: { kind: "none" }, checklist: [],
+    evidence: null, price_snapshot: snapshot, legacy_note_updated_at: null,
+  };
+  const entry = {
+    id: "b0000000-0000-4000-a000-000000000001", decision_id: id, kind: "review", ordinal: 1, reviewed_at: "2026-10-26T09:00:00Z",
+    current_thought: "새 자료 확인", checklist: [], learning: null, next_check: "다음 발표 확인", recheck_update: "keep", recheck: null,
+    evidence: null, price_result: { ...price, start_date: "2026-10-23", end_date: "2026-10-26", start_close: 100,
+      end_close: 110, change_percent: 10, benchmark: { status: "missing", reason: "benchmark_contract_pending" }, correction_status: "unknown" },
+  };
+  const entries = [entry];
+  const reasons: string[] = [];
+  await page.route(/\/rest\/v1\/decision_records\?/, (route) => route.fulfill({
+    json: route.request().headers().accept?.includes("object+json") ? record : [record],
+  }));
+  await page.route(/\/rest\/v1\/decision_reviews\?/, (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    return route.fulfill({ json: query.get("limit") === "1" ? entries.slice(-1) : entries });
+  });
+  await page.route(/\/rpc\/preview_decision_price$/, (route) => route.fulfill({ json: snapshot }));
+  await page.route(/\/rpc\/correct_decision_price$/, (route) => {
+    reasons.push(route.request().postDataJSON().p_input.correction_reason);
+    return route.fulfill({ json: { status: "no_change" } });
+  });
+  await page.route(/\/rpc\/add_decision_review$/, (route) => {
+    const { p_id, p_input } = route.request().postDataJSON();
+    entries.push({ ...entry, id: p_id, ordinal: entries.length + 1, current_thought: p_input.current_thought, next_check: p_input.next_check });
+    return route.fulfill({ json: { status: "saved" } });
+  });
+  await signUp(page, "decision-review-price-draft@example.com");
+  await page.goto(`/review?decision=${id}`);
+
+  const priceSection = page.getByRole("button", { name: "가격 변화", exact: true });
+  const reason = page.getByLabel("가격을 다시 확인하는 이유");
+  const thought = page.getByLabel("지금 생각", { exact: true });
+  const list = page.getByRole("link", { name: "기록 목록", exact: true });
+  const correction = "종가 정정 공시를 확인했어요";
+  async function cancelLeaving() {
+    const cancel = page.waitForEvent("dialog", { timeout: 3_000 }).then((dialog) => dialog.dismiss());
+    await Promise.all([list.click(), cancel]);
+    await expect(page).toHaveURL(`/review?decision=${id}`);
+  }
+
+  await priceSection.click();
+  await reason.fill(correction);
+  await cancelLeaving();
+  await expect(reason).toHaveValue(correction);
+
+  await appendReview(page, "새 점검 작성", "", "발표 확인");
+  await expect(page.getByRole("region", { name: "지금 판단과 자료" })).toContainText("새 점검 작성");
+  await cancelLeaving();
+  await expect(reason).toHaveValue(correction);
+  await thought.fill("아직 저장하지 않은 다음 점검");
+  await page.getByRole("button", { name: "가격 다시 확인", exact: true }).click();
+  await expect(reason).toHaveValue("");
+  expect(reasons).toEqual([correction]);
+  await cancelLeaving();
+  await expect(thought).toHaveValue("아직 저장하지 않은 다음 점검");
+
+  await reason.fill(correction);
+  const discard = page.waitForEvent("dialog").then((dialog) => dialog.accept());
+  await Promise.all([list.click(), discard]);
+  await page.getByRole("link", { name: /검증 종목/ }).click();
+  await priceSection.click();
+  await expect(thought).toHaveValue("");
+  await expect(reason).toHaveValue("");
 });
 
 test("데모: 기존 메모는 사용자가 복사하고 저장할 때만 판단 기록에 남는다", async ({ page }) => {

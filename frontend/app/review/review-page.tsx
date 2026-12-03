@@ -12,7 +12,8 @@ import { decisions } from "@/lib/decision-review/repository";
 import type { InvestorProfileSummary, MarketStatus } from "@/lib/types";
 import CreateDecision from "./create-decision";
 import ReviewDetail from "./review-detail";
-import { dateText, errorText, useUnsavedDraft } from "./review-fields";
+import { PageDrafts, useDraftProtection } from "./review-drafts";
+import { dateText, errorText } from "./review-fields";
 
 type RouteProps = { requestedStock: string | null; requestedDecision: string | null; newRecord: boolean };
 
@@ -27,18 +28,18 @@ export default function ReviewPage({ profile, marketStatus, ...route }: RoutePro
     if (state.mode === "supabase") return { mode: "supabase", uid: state.userId };
     return generation ? { mode: "demo", generation } : null;
   }, [state.status, state.mode, state.userId, generation]);
+  const page = JSON.stringify([identity, route.requestedStock, route.requestedDecision, route.newRecord]);
   return (
     <>
       <SiteHeader profile={profile} marketStatus={marketStatus} />
-      <ReviewMain key={`${state.mode}:${generation ?? state.userId}:${route.requestedStock}:${route.requestedDecision}:${route.newRecord}`} {...route} identity={identity} />
+      <ReviewMain key={page} {...route} identity={identity} page={page} />
       <DisclaimerFooter fixed={false} />
     </>
   );
 }
 
-function ReviewMain({ identity, ...route }: RouteProps & { identity: Identity | null }) {
-  const [dirty, setDirty] = useState(false);
-  useUnsavedDraft(dirty);
+function ReviewMain({ identity, page, ...route }: RouteProps & { identity: Identity | null; page: string }) {
+  const drafts = useDraftProtection(page);
 
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 py-8 sm:px-6">
@@ -49,20 +50,17 @@ function ReviewMain({ identity, ...route }: RouteProps & { identity: Identity | 
           <Link className="btn-text justify-self-start" href="/review">기록 목록</Link>
         )}
       </header>
-      {identity && <ReviewContent {...route} identity={identity} onDirtyChange={setDirty} />}
+      {identity && <PageDrafts.Provider value={drafts}><ReviewContent {...route} identity={identity} /></PageDrafts.Provider>}
     </main>
   );
 }
 
-function ReviewContent({ identity, requestedStock, requestedDecision, newRecord, onDirtyChange }: RouteProps & {
-  identity: Identity;
-  onDirtyChange: (dirty: boolean) => void;
-}) {
+function ReviewContent({ identity, requestedStock, requestedDecision, newRecord }: RouteProps & { identity: Identity }) {
   if (requestedDecision) {
     if (!DECISION_ID.test(requestedDecision)) return <p role="alert" className="surface p-6 text-sm text-body">열 수 있는 판단 기록이 없어요.</p>;
-    return <ReviewDetail identity={identity} decisionId={requestedDecision} onDirtyChange={onDirtyChange} />;
+    return <ReviewDetail identity={identity} decisionId={requestedDecision} />;
   }
-  if (requestedStock !== null || newRecord) return <CreateDecision identity={identity} requestedStock={requestedStock} onDirtyChange={onDirtyChange} />;
+  if (requestedStock !== null || newRecord) return <CreateDecision identity={identity} requestedStock={requestedStock} />;
   return <DecisionList identity={identity} />;
 }
 

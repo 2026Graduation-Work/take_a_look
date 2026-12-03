@@ -4,25 +4,25 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { DecisionError, QUESTIONS, STOCK_CODE, type CreateInput, type Identity, type StockContext } from "@/lib/decision-review/model";
 import { saveDecision, stockContext } from "@/lib/decision-review/repository";
+import { DraftFields, useDraft } from "./review-drafts";
 import {
   ChecklistFields, SaveNotice, SourceFields, TextField, checkedAnswers, dateText, errorText, fieldClass,
   formText, readSource, useCommand,
 } from "./review-fields";
 import { PricePreview } from "./review-price";
 
-export default function CreateDecision({ identity, requestedStock, onDirtyChange }: {
+export default function CreateDecision({ identity, requestedStock }: {
   identity: Identity;
   requestedStock: string | null;
-  onDirtyChange: (dirty: boolean) => void;
 }) {
   const router = useRouter();
   const [context, setContext] = useState<StockContext | null>(null);
   const [lookup, setLookup] = useState({ count: 0, code: requestedStock ?? "" });
   const [loadError, setLoadError] = useState("");
   const [validation, setValidation] = useState("");
-  const [copying, setCopying] = useState(false);
-  const [expectationDraft, setExpectationDraft] = useState("");
-  const [skip, setSkip] = useState(false);
+  const draft = useDraft("decision");
+  const copying = draft.fields.copying === "true";
+  const skip = draft.fields.skip === "true";
   const [loading, setLoading] = useState(Boolean(requestedStock));
   const command = useCommand();
 
@@ -93,8 +93,10 @@ export default function CreateDecision({ identity, requestedStock, onDirtyChange
         { expectation }),
     };
     setValidation("");
-    void command.run(input, (id) => saveDecision(identity, id, input), (savedId) => {
-      onDirtyChange(false);
+    void command.run(input, async (id) => {
+      await saveDecision(identity, id, input);
+      draft.clear();
+    }, (savedId) => {
       router.replace(`/review?decision=${savedId}`);
     });
   }
@@ -112,8 +114,8 @@ export default function CreateDecision({ identity, requestedStock, onDirtyChange
     </form>
   );
 
-  return (
-    <form onSubmit={submit} onChange={() => onDirtyChange(true)} className="surface grid min-w-0 gap-6 p-6">
+  return <DraftFields.Provider value={draft}>
+    <form onSubmit={submit} className="surface grid min-w-0 gap-6 p-6">
       <header className="grid gap-2">
         <h2 className="text-xl font-semibold">{context.stock.name} 판단 기록</h2>
         <p className="text-sm text-body">기대와 다시 확인할 일을 남겨요. 돌아볼 때 이 기록을 함께 볼 수 있어요.</p>
@@ -123,29 +125,26 @@ export default function CreateDecision({ identity, requestedStock, onDirtyChange
           <div className="grid min-w-0 gap-2">
             <p className="text-sm text-muted">기존 메모, 마지막 수정 {dateText(context.legacy.updatedAt)}</p>
             <p className="whitespace-pre-wrap wrap-anywhere">{context.legacy.text}</p>
-            <button type="button" className="btn-text justify-self-start" onClick={() => {
-              setCopying(!copying);
-              onDirtyChange(true);
-            }}>
+            <button type="button" className="btn-text justify-self-start" onClick={() => draft.set("copying", String(!copying))}>
               {copying ? "복사 취소" : "기존 메모 복사"}
             </button>
           </div>
         )}
         {copying && context.legacy ?
-          <TextField key="copied" name="copied" label="투자 전에 기대한 점" value={context.legacy.text} readOnly /> :
-          <TextField key="expectation" name="expectation" label="투자 전에 기대한 점" required maxLength={1000}
-            value={expectationDraft} onChange={setExpectationDraft} />}
+          <TextField key="copied" name="copied" label="투자 전에 기대한 점" readOnlyValue={context.legacy.text} /> :
+          <TextField key="expectation" name="expectation" label="투자 전에 기대한 점" required maxLength={1000} />}
         <TextField name="contrary" label="기대와 다른 상황" />
         <p className="text-sm text-body">다시 볼 날짜나 조건을 하나 남길 수 있어요.</p>
         <TextField name="condition" label="다시 볼 조건" maxLength={240} />
         <label className="grid min-w-0 gap-2">
           다시 볼 날짜
-          <input type="date" name="date" className={fieldClass} />
+          <input type="date" name="date" value={draft.fields.date ?? ""}
+            onChange={(event) => draft.set("date", event.currentTarget.value)} className={fieldClass} />
         </label>
         <ChecklistFields questions={QUESTIONS} />
         <SourceFields />
         {identity.mode === "supabase" && !copying && (
-          <PricePreview price={context.price} skip={skip} onSkip={setSkip} onReload={() => load(lookup.code)} />
+          <PricePreview price={context.price} skip={skip} onSkip={(next) => draft.set("skip", String(next))} onReload={() => load(lookup.code)} />
         )}
       </fieldset>
       <SaveNotice message={validation || command.issue?.message || loadError}>
@@ -154,7 +153,7 @@ export default function CreateDecision({ identity, requestedStock, onDirtyChange
         )}
         {command.issue?.status?.startsWith("legacy_source_") && command.issue.status !== "legacy_source_duplicate" && (
           <button type="button" className="btn-text justify-self-start" disabled={loading} onClick={() => {
-            setCopying(false);
+            draft.set("copying", "false");
             load(lookup.code);
           }}>기존 메모 다시 확인</button>
         )}
@@ -163,5 +162,5 @@ export default function CreateDecision({ identity, requestedStock, onDirtyChange
         {command.pending ? "저장 중" : "판단 기록 저장"}
       </button>
     </form>
-  );
+  </DraftFields.Provider>;
 }

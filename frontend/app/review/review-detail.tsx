@@ -10,13 +10,13 @@ import {
 } from "@/lib/decision-review/model";
 import { correctPrice, decision, deleteDecision, previewPrice } from "@/lib/decision-review/repository";
 import AddReview from "./add-review";
+import { DraftFields, useDraft } from "./review-drafts";
 import { PriceMovement } from "./review-price";
 import { SaveNotice, TextField, dateText, errorText, formText, useCommand } from "./review-fields";
 
-export default function ReviewDetail({ identity, decisionId, onDirtyChange }: {
+export default function ReviewDetail({ identity, decisionId }: {
   identity: Identity;
   decisionId: string;
-  onDirtyChange: (dirty: boolean) => void;
 }) {
   const router = useRouter();
   const [detail, setDetail] = useState<DecisionDetail | null>(null);
@@ -28,6 +28,7 @@ export default function ReviewDetail({ identity, decisionId, onDirtyChange }: {
   const [more, setMore] = useState(false);
   const removal = useCommand();
   const correctionCommand = useCommand();
+  const correctionDraft = useDraft("price");
   const stockCode = detail?.record.stock_code;
   const load = () => {
     setLoadError("");
@@ -69,6 +70,7 @@ export default function ReviewDetail({ identity, decisionId, onDirtyChange }: {
 
   const { record, entries } = detail;
   const history = reviewSchedules(record.recheck, userReviews(entries));
+  const reviewOrdinals = new Map(history.map(({ review }) => [review.id, review.ordinal]));
   const latest = history.at(-1)?.review;
   const latestEntryId = entries.at(-1)?.id ?? null;
   const schedule = history.at(-1)?.schedule ?? record.recheck;
@@ -78,15 +80,14 @@ export default function ReviewDetail({ identity, decisionId, onDirtyChange }: {
   function correct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (identity.mode !== "supabase" || price.status !== "available" || !priceTarget || !latestEntryId) return;
-    const form = event.currentTarget;
-    const reason = formText(new FormData(form), "reason");
+    const reason = formText(new FormData(event.currentTarget), "reason");
     if (!reason) return;
     const input = { corrects_id: priceTarget.id, expected_batch_id: price.batch_id, correction_reason: reason };
     let unchanged = false;
     void correctionCommand.run({ input, latestEntryId }, async (id) => {
       unchanged = await correctPrice(identity, decisionId, id, latestEntryId, input) === "no_change";
+      correctionDraft.clear();
     }, () => {
-      form.reset();
       setNotice(unchanged ? "비교에 쓴 가격 자료가 같아요." : "가격 정정을 따로 저장했어요.");
       load();
     });
@@ -135,7 +136,7 @@ export default function ReviewDetail({ identity, decisionId, onDirtyChange }: {
               {latest ?
                 <>
                   <p className="text-sm text-muted">최근 점검 {dateText(latest.reviewed_at)}</p>
-                  <ReviewBody review={latest} exampleRecord={record.example} />
+                  <ReviewBody review={latest} reviewOrdinals={reviewOrdinals} exampleRecord={record.example} />
                 </> : <p className="text-sm text-body">아직 남긴 점검이 없어요. 새 자료를 확인하면 이번 생각을 점검에 남길 수 있어요.</p>}
             </section>
           </div>
@@ -148,7 +149,9 @@ export default function ReviewDetail({ identity, decisionId, onDirtyChange }: {
                 {price.status === "available" ?
                   <p className="text-sm text-body">현재 가격 자료에서 같은 두 거래일을 확인해요.</p> :
                   <button className="btn-text justify-self-start" type="button" onClick={reloadPrice}>새 가격 자료 확인</button>}
-                <TextField name="reason" label="가격을 다시 확인하는 이유" required maxLength={240} />
+                <DraftFields.Provider value={correctionDraft}>
+                  <TextField name="reason" label="가격을 다시 확인하는 이유" required maxLength={240} />
+                </DraftFields.Provider>
                 <SaveNotice message={correctionCommand.issue?.message}>
                   {correctionCommand.issue?.status === "source_changed" && <button type="button" className="btn-text justify-self-start" onClick={reloadPrice}>새 가격 자료 확인</button>}
                   {correctionCommand.issue?.status === "entry_conflict" && <button type="button" className="btn-text justify-self-start" onClick={load}>최근 점검 다시 읽기</button>}
@@ -158,7 +161,7 @@ export default function ReviewDetail({ identity, decisionId, onDirtyChange }: {
             )}
           </PriceMovement>
         </div>
-        <AddReview detail={detail} identity={identity} price={price} refresh={load} reloadPrice={reloadPrice} onDirtyChange={onDirtyChange} onSaved={() => {
+        <AddReview detail={detail} identity={identity} price={price} refresh={load} reloadPrice={reloadPrice} onSaved={() => {
           setNotice("점검을 따로 저장했어요.");
           load();
         }} />
@@ -171,7 +174,7 @@ export default function ReviewDetail({ identity, decisionId, onDirtyChange }: {
             <details key={review.id} className="disclosure">
               <summary>점검 {review.ordinal}, {dateText(review.reviewed_at)}</summary>
               <div className="grid gap-3 pt-3">
-                <ReviewBody review={review} exampleRecord={record.example} />
+                <ReviewBody review={review} reviewOrdinals={reviewOrdinals} exampleRecord={record.example} />
                 <SavedSchedule action={review.recheck_update} schedule={schedule} />
                 <dl className="grid gap-2">
                   {review.checklist.map((item) => <div key={item.id}><dt>{item.question}</dt><dd className="text-sm text-muted">{ANSWERS[item.answer]}</dd></div>)}
@@ -194,7 +197,10 @@ export default function ReviewDetail({ identity, decisionId, onDirtyChange }: {
         <ConfirmButton className="btn-text justify-self-start" title="이 판단 기록을 지울까요?"
           message="당시 판단과 여기에 남긴 모든 점검을 지워요." confirmLabel="판단 기록 지우기"
           disabled={removal.pending} onConfirm={() => {
-            void removal.run(latestEntryId, () => deleteDecision(identity, decisionId, latestEntryId), () => router.replace("/review"));
+            void removal.run(latestEntryId, async () => {
+              await deleteDecision(identity, decisionId, latestEntryId);
+              correctionDraft.discardPage();
+            }, () => router.replace("/review"));
           }}>
           판단 기록 지우기
         </ConfirmButton>
@@ -263,15 +269,25 @@ function Evidence({ source, example }: { source: Source | null; example?: boolea
   );
 }
 
-function ReviewBody({ review, exampleRecord }: { review: Review; exampleRecord?: boolean }) {
+function ReviewBody({ review, reviewOrdinals, exampleRecord }: {
+  review: Review;
+  reviewOrdinals: ReadonlyMap<string, number>;
+  exampleRecord?: boolean;
+}) {
+  const amendedOrdinal = review.amends_id ? reviewOrdinals.get(review.amends_id) : undefined;
   return (
     <>
       <dl className="grid gap-3">
         <div><dt className="text-sm text-muted">지금 생각</dt><dd className="whitespace-pre-wrap wrap-anywhere">{review.current_thought}</dd></div>
         {review.learning && <div><dt className="text-sm text-muted">알게 된 점</dt><dd className="whitespace-pre-wrap wrap-anywhere">{review.learning}</dd></div>}
         <div><dt className="text-sm text-muted">다음에 확인할 점</dt><dd className="whitespace-pre-wrap wrap-anywhere">{review.next_check}</dd></div>
-        {review.amend_reason && <div><dt className="text-sm text-muted">정정 이유, {review.amends_target_kind === "record" ? "처음 남긴 판단" : "이전 점검"}</dt>
-          <dd className="whitespace-pre-wrap wrap-anywhere">{review.amend_reason}</dd></div>}
+        {review.amend_reason && <>
+          <div>
+            <dt className="text-sm text-muted">정정 대상</dt>
+            <dd>{review.amends_target_kind === "record" ? "처음 남긴 판단" : amendedOrdinal ? `점검 ${amendedOrdinal}` : "이전 점검"}</dd>
+          </div>
+          <div><dt className="text-sm text-muted">정정 이유</dt><dd className="whitespace-pre-wrap wrap-anywhere">{review.amend_reason}</dd></div>
+        </>}
       </dl>
       <Evidence source={review.evidence} example={exampleRecord && review.ordinal === 1} />
     </>

@@ -37,6 +37,7 @@ function exampleEvidence(report: typeof EXAMPLE_REPORTS[number]): Source {
 
 type SavedDetail = DecisionDetail & { command: string; reviewCommands: Record<string, string>; legacyVersion?: string };
 type DemoState = { generation: string; records: SavedDetail[]; deleted: string[] };
+type DemoTransactionMode = "readonly" | "readwrite";
 
 export function demoGeneration(): string | null {
   try {
@@ -57,11 +58,11 @@ function openDemo(): Promise<IDBDatabase> {
   });
 }
 
-async function access<T>(apply: (state: DemoState | undefined, store: IDBObjectStore) => T): Promise<T> {
+async function access<T>(mode: DemoTransactionMode, apply: (state: DemoState | undefined, store: IDBObjectStore) => T): Promise<T> {
   const database = await openDemo();
   try {
     return await new Promise<T>((resolve, reject) => {
-      const transaction = database.transaction(STORE, "readwrite");
+      const transaction = database.transaction(STORE, mode);
       const store = transaction.objectStore(STORE);
       const read = store.get(ROW_KEY);
       let result: T;
@@ -89,7 +90,7 @@ export async function clearEndedDemoDecisions(): Promise<void> {
     const databases = await window.indexedDB.databases();
     if (!databases.some(({ name }) => name === DATABASE)) return;
   }
-  await access((state, store) => {
+  await access("readwrite", (state, store) => {
     if (state && state.generation !== demoGeneration()) store.delete(ROW_KEY);
   });
 }
@@ -106,14 +107,12 @@ export function watchDemoExit() {
   });
 }
 
-function withDemo<T>(generation: string, update: (state: DemoState) => T): Promise<T> {
+function withDemo<T>(generation: string, mode: DemoTransactionMode, apply: (state: DemoState, save: () => void) => T): Promise<T> {
   watchDemoExit();
-  return access((stored, store) => {
+  return access(mode, (stored, store) => {
     if (demoGeneration() !== generation) throw new DecisionError("session_changed");
     const state = stored?.generation === generation ? stored : { generation, records: [], deleted: [] };
-    const result = update(state);
-    store.put(state, ROW_KEY);
-    return result;
+    return apply(state, () => { store.put(state, ROW_KEY); });
   });
 }
 
@@ -124,7 +123,7 @@ function findDecision(state: DemoState, id: string) {
 }
 
 export function demoList(generation: string, cursor?: DecisionSummary) {
-  return withDemo(generation, ({ records }) =>
+  return withDemo(generation, "readonly", ({ records }) =>
     records
       .map(({ record, entries }): DecisionSummary => ({
         id: record.id,
@@ -140,7 +139,7 @@ export function demoList(generation: string, cursor?: DecisionSummary) {
 }
 
 export function demoDetail(generation: string, id: string) {
-  return withDemo(generation, (state): DecisionDetail => {
+  return withDemo(generation, "readonly", (state): DecisionDetail => {
     const { record, entries } = findDecision(state, id);
     return { record, entries };
   });
@@ -153,7 +152,7 @@ export function demoStock(code: string): StockContext {
 }
 
 export function createDemoDecision(generation: string, id: string, input: CreateInput) {
-  return withDemo(generation, (state) => {
+  return withDemo(generation, "readwrite", (state, save) => {
     if (state.deleted.includes(id)) throw new DecisionError("record_deleted");
     const command = JSON.stringify(input);
     const existing = state.records.find(({ record }) => record.id === id);
@@ -193,11 +192,12 @@ export function createDemoDecision(generation: string, id: string, input: Create
       legacyVersion,
       entries: [],
     });
+    save();
   });
 }
 
 export function addDemoReview(generation: string, decisionId: string, id: string, latestId: string | null, input: ReviewInput) {
-  return withDemo(generation, (state) => {
+  return withDemo(generation, "readwrite", (state, save) => {
     const detail = findDecision(state, decisionId);
     const command = JSON.stringify({ input, latestId });
     if (detail.reviewCommands[id]) {
@@ -229,21 +229,23 @@ export function addDemoReview(generation: string, decisionId: string, id: string
         samplePrice ?? { status: "missing", reason: "baseline_unavailable" },
     });
     detail.reviewCommands[id] = command;
+    save();
   });
 }
 
 export function deleteDemoDecision(generation: string, id: string, latestId: string | null) {
-  return withDemo(generation, (state) => {
+  return withDemo(generation, "readwrite", (state, save) => {
     if (state.deleted.includes(id)) return;
     const detail = findDecision(state, id);
     if ((detail.entries.at(-1)?.id ?? null) !== latestId) throw new DecisionError("entry_conflict");
     state.records = state.records.filter(({ record }) => record.id !== id);
     state.deleted.push(id);
+    save();
   });
 }
 
 export async function openExample(generation: string) {
-  return withDemo(generation, (state) => {
+  return withDemo(generation, "readwrite", (state, save) => {
     const existing = state.records.find(({ record }) => record.example);
     if (existing) return existing.record.id;
     const id = state.deleted.includes(EXAMPLE_ID) ? crypto.randomUUID() : EXAMPLE_ID;
@@ -297,6 +299,7 @@ export async function openExample(generation: string) {
         },
       }],
     });
+    save();
     return id;
   });
 }

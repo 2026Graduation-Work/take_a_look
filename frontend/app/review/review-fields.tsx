@@ -6,6 +6,7 @@ import {
   ANSWERS, DecisionError, safeSourceUrl,
   type Answer, type Check, type SelfReport, type Source,
 } from "@/lib/decision-review/model";
+import { useDraftInput } from "./review-drafts";
 
 export const fieldClass = "block min-h-11 w-full min-w-0 rounded-md border border-line bg-white px-3 py-2 text-base text-ink";
 
@@ -73,49 +74,22 @@ export function useCommand() {
   return { run, pending, issue, clear: () => setIssue(null) };
 }
 
-export function useUnsavedDraft(enabled: boolean) {
-  useEffect(() => {
-    if (!enabled) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    const confirmNavigation = (event: MouseEvent) => {
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
-        !(event.target instanceof Element)) return;
-      const link = event.target.closest<HTMLAnchorElement>("a[href]");
-      if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
-      const { origin, pathname, search } = window.location;
-      const destination = new URL(link.href);
-      if (destination.origin !== origin || (destination.pathname === pathname && destination.search === search)) return;
-      if (!window.confirm("저장하지 않은 내용이 지워져요. 다른 화면으로 이동할까요?")) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    };
-    window.addEventListener("beforeunload", warn);
-    document.addEventListener("click", confirmNavigation, true);
-    return () => {
-      window.removeEventListener("beforeunload", warn);
-      document.removeEventListener("click", confirmNavigation, true);
-    };
-  }, [enabled]);
-}
-
 export function TextField({
-  name, label, required = false, maxLength = 600, value, readOnly = false, onChange,
+  name, label, required = false, maxLength = 600, readOnlyValue,
 }: {
   name: string;
   label: string;
   required?: boolean;
   maxLength?: number;
-  value?: string;
-  readOnly?: boolean;
-  onChange?: (value: string) => void;
+  readOnlyValue?: string;
 }) {
   const id = useId();
+  const input = useDraftInput(name);
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <label htmlFor={id} className="font-medium">{label}</label>
-      <textarea id={id} name={name} required={required} maxLength={maxLength} rows={3} value={value} readOnly={readOnly}
-        onChange={onChange ? (event) => onChange(event.currentTarget.value) : undefined} className={fieldClass} />
+      <textarea {...input} id={id} required={required} maxLength={maxLength} rows={3}
+        value={readOnlyValue ?? input.value} readOnly={readOnlyValue !== undefined} className={fieldClass} />
     </div>
   );
 }
@@ -128,16 +102,21 @@ export function ChecklistFields({ questions, historical = false }: {
     <fieldset className="flex min-w-0 flex-col gap-3">
       <legend className="mb-2 font-semibold">확인한 항목</legend>
       <p className="text-sm text-body">직접 확인한 상태를 남겨요. 답을 고르지 않아도 저장할 수 있어요.</p>
-      {questions.map((item) => (
-        <label key={item.id} className="grid min-w-0 gap-1">
-          <span>{item.question}</span>
-          {historical && "answer" in item && <span className="text-xs text-muted">당시 답, {ANSWERS[item.answer]}</span>}
-          <select className={fieldClass} aria-label={item.question} name={`check-${item.id}`} defaultValue="not_answered">
-            {Object.entries(ANSWERS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-      ))}
+      {questions.map((item) => <ChecklistField key={item.id} item={item} historical={historical} />)}
     </fieldset>
+  );
+}
+
+function ChecklistField({ item, historical }: { item: { id: string; question: string } | Check; historical: boolean }) {
+  const input = useDraftInput(`check-${item.id}`, "not_answered");
+  return (
+    <label className="grid min-w-0 gap-1">
+      <span>{item.question}</span>
+      {historical && "answer" in item && <span className="text-xs text-muted">당시 답, {ANSWERS[item.answer]}</span>}
+      <select {...input} className={fieldClass} aria-label={item.question}>
+        {Object.entries(ANSWERS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+    </label>
   );
 }
 
@@ -148,12 +127,14 @@ export function checkedAnswers(data: FormData, questions: readonly { id: string 
 }
 
 export function SourceFields() {
+  const title = useDraftInput("source-title");
+  const url = useDraftInput("source-url");
   return (
     <details className="disclosure">
       <summary>직접 확인한 자료</summary>
       <div className="grid min-w-0 gap-4 pt-2">
-        <label className="grid min-w-0 gap-2">자료 이름<input className={fieldClass} name="source-title" maxLength={160} /></label>
-        <label className="grid min-w-0 gap-2">자료 주소<input className={fieldClass} name="source-url" type="url" maxLength={500} /></label>
+        <label className="grid min-w-0 gap-2">자료 이름<input {...title} className={fieldClass} maxLength={160} /></label>
+        <label className="grid min-w-0 gap-2">자료 주소<input {...url} className={fieldClass} type="url" maxLength={500} /></label>
         <TextField label="자료에서 확인한 내용" name="source-note" />
       </div>
     </details>
