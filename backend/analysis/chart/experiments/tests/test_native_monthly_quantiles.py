@@ -38,10 +38,27 @@ def test_reference_drops_small_cells():
 def test_native_matches_reference(min_cell):
     native = pytest.importorskip("takealook_native")
     data = synthetic()
-    try:
-        got = native.monthly_quantiles(*data, min_cell)
-    except NotImplementedError:
-        pytest.skip("뼈대 단계: #534에서 구현")
+    got = native.monthly_quantiles(*data, min_cell)
     expected = reference(*data, min_cell=min_cell)
     actual = pd.DataFrame(dict(zip(expected.columns, got)))
     pd.testing.assert_frame_equal(actual, expected, check_dtype=False, rtol=1e-12, atol=1e-12)
+
+
+def test_native_matches_reference_with_nan():
+    """표본 수는 NaN도 세고 분위수는 NaN을 뺀다(pandas size, quantile과 같게)."""
+    native = pytest.importorskip("takealook_native")
+    start, end, day, cell, value = synthetic(seed=1)
+    value[::7] = np.nan
+    value[cell == 3] = np.nan  # 한 칸은 전부 NaN
+    got = native.monthly_quantiles(start, end, day, cell, value, 50)
+    expected = reference(start, end, day, cell, value, min_cell=50)
+    actual = pd.DataFrame(dict(zip(expected.columns, got)))
+    pd.testing.assert_frame_equal(actual, expected, check_dtype=False, rtol=1e-12, atol=1e-12)
+
+
+def test_native_rejects_length_mismatch():
+    """행 배열 길이가 다르면 일부 행을 조용히 버리지 않고 거부한다."""
+    native = pytest.importorskip("takealook_native")
+    start, end, day, cell, value = synthetic()
+    with pytest.raises(ValueError):
+        native.monthly_quantiles(start, end, day, cell[:-1], value, 1)
