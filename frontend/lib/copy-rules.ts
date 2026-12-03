@@ -60,5 +60,6 @@ export const CARD_BODY_SENTENCE_EXCEPTIONS = {
 const sentenceSegmenter = new Intl.Segmenter("ko", { granularity: "sentence" });
 
 export function countCopySentences(text: string): number {
-  return [...sentenceSegmenter.segment(text.trim())].length;
+  const normalized = text.replace(/[ \t\r\n]+/g, " ").trim();
+  return [...sentenceSegmenter.segment(normalized)].length;
 }

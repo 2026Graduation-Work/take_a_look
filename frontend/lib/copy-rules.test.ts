@@ -152,3 +152,11 @@ test("카드 문장 수는 소수점과 날짜를 문장의 끝으로 세지 않
   assert.equal(countCopySentences("코스피 중간값 11.2배와 비슷해요. 2026.09.21 기준이에요."), 2);
   assert.equal(countCopySentences("무엇을 살펴볼까요? 순매수 수량을 봐요. 거래량도 확인해요"), 3);
 });
+
+test("문장 중간의 줄바꿈은 카드 문장 수를 바꾸지 않는다", () => {
+  const twoSentences = "최근 20거래일 수익과 흔들림을 함께 봤어요. 거래량도 확인해요.";
+  const wrapped = twoSentences.replace("흔들림을 ", "흔들림을\n");
+  assert.equal(countCopySentences(twoSentences), 2);
+  assert.equal(countCopySentences(wrapped), 2);
+  assert.equal(countCopySentences(`${wrapped} 날짜도 확인해요.`), 3);
+});
