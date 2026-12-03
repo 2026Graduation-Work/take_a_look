@@ -136,8 +136,6 @@ test("용어 사전의 모든 용어에 쉬운 이름, 정의, 읽는 법이 있
     assert.match(term.define, /^[^.]+요\.$/, `${key} 정의는 한 문장`);
     assert.match(term.read, /요\.$/, `${key} 읽는 법`);
   }
-  assert.equal(glossary.compareLine(27.9, 11.23, "코스피", "배"), "코스피 중간값 11.2배보다 높아요.");
-  assert.equal(glossary.compareLine(11.5, 11.23, "코스피", "배"), "코스피 중간값 11.2배와 비슷해요.");
 });
 
 test("공용 카드 본문은 초안 문장 수 상한과 기존 예외를 지킨다", () => {

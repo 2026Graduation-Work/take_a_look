@@ -1,7 +1,7 @@
 "use client";
 
 import { DISCLOSURE_KIND } from "@/lib/copy-glossary";
-import { COMPANY_FINANCIAL_GROUPS, financialComparison, financialConclusion, oneDecimal } from "@/lib/financial-groups";
+import { COMPANY_FINANCIAL_GROUPS, financialConclusion, financialMetricDisplay } from "@/lib/financial-groups";
 import FINANCIAL_MEDIANS from "@/lib/financial-medians.json";
 import { showLocalAsOf } from "@/lib/market-status";
 import type { FinancialSnapshot, StockInsights } from "@/lib/providers";
@@ -35,17 +35,20 @@ export function FinancialPanel({ financial, marketAsOf, readingMetricKey }: { fi
             <h3 id={`financial-group-${id}`} data-reading-target={readingTarget} className="m-0 text-lg font-semibold">{title}</h3>
             <Conclusion>{financialConclusion(id, metrics)}</Conclusion>
             <StatRow>
-              {metrics.map((metric) => (
-                <div key={metric.key} data-reading-target={metric.key === readingMetricKey ? "company-metric" : undefined}>
-                  <Stat
-                    label={<TermLabel term={metric.key} />}
-                    value={metric.value === null ? null : `${oneDecimal(metric.value)}${metric.unit}`}
-                    comparison={metric.value === null
-                      ? metric.note === "negative_earnings" ? "적자라 계산하지 않아요." : "계산할 자료가 모자라요."
-                      : financialComparison(metric) ?? undefined}
-                  />
-                </div>
-              ))}
+              {metrics.map((metric) => {
+                const { value, comparison } = financialMetricDisplay(metric);
+                return (
+                  <div key={metric.key} data-reading-target={metric.key === readingMetricKey ? "company-metric" : undefined}>
+                    <Stat
+                      label={<TermLabel term={metric.key} />}
+                      value={value}
+                      comparison={value === null
+                        ? metric.note === "negative_earnings" ? "적자라 계산하지 않아요." : "계산할 자료가 모자라요."
+                        : comparison ?? undefined}
+                    />
+                  </div>
+                );
+              })}
             </StatRow>
             <details className="disclosure">
               <summary>계산 근거</summary>

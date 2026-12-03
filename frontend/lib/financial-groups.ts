@@ -20,27 +20,44 @@ type FinancialMetricKey = (typeof COMPANY_FINANCIAL_GROUPS)[number]["keys"][numb
 const NO_CHANGE = 0;
 const DEBT_EQUALS_EQUITY = 100;
 const PRICE_EQUALS_BOOK = 1;
-const STORED_METRIC_SCALE = 10_000;
+const STORED_METRIC_FRACTION_DIGITS = 4;
+const STORED_METRIC_SCALE = 10 ** STORED_METRIC_FRACTION_DIGITS;
 const MEDIAN_TOLERANCE_PERCENT = 10;
 const MEDIANS: Partial<Record<string, { median: number }>> = FINANCIAL_MEDIANS.metrics;
 const DISPLAY_NUMBER = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1, signDisplay: "negative" });
 
-export const oneDecimal = (value: number) => DISPLAY_NUMBER.format(value);
+const oneDecimal = (value: number) => DISPLAY_NUMBER.format(value);
 
-export function financialComparison({ key, value, unit }: FinancialMetric): string | null {
+export function financialMetricDisplay({ key, value, unit }: FinancialMetric): { value: string | null; comparison: string | null } {
+  if (value === null) return { value: null, comparison: null };
+
+  let shownValue = oneDecimal(value);
   const median = MEDIANS[key]?.median;
-  if (value === null || median === undefined) return null;
+  if (median === undefined) return { value: `${shownValue}${unit}`, comparison: null };
   if (key === "debt_ratio" && value < NO_CHANGE) {
-    return `${FINANCIAL_MEDIANS.basis} 중간값을 구할 때는 자기 돈이 0보다 큰 회사만 넣어서 이 부채비율과 비교하기 어려워요.`;
+    return {
+      value: `${shownValue}${unit}`,
+      comparison: `${FINANCIAL_MEDIANS.basis} 중간값을 구할 때는 자기 돈이 0보다 큰 회사만 넣어서 이 부채비율과 비교하기 어려워요.`,
+    };
   }
 
   const scaledValue = Math.round(value * STORED_METRIC_SCALE);
   const scaledMedian = Math.round(median * STORED_METRIC_SCALE);
-  const reference = `${FINANCIAL_MEDIANS.basis} 중간값 ${oneDecimal(median)}${unit}`;
-  if (Math.abs(scaledValue - scaledMedian) * 100 <= Math.abs(scaledMedian) * MEDIAN_TOLERANCE_PERCENT) {
-    return `${reference}와 비슷해요.`;
+  let shownMedian = oneDecimal(median);
+  if (scaledValue !== scaledMedian) {
+    for (let digits = 2; digits <= STORED_METRIC_FRACTION_DIGITS && shownValue === shownMedian; digits++) {
+      const formatter = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: digits, signDisplay: "negative" });
+      shownValue = formatter.format(value);
+      shownMedian = formatter.format(median);
+    }
   }
-  return `${reference}보다 ${scaledValue > scaledMedian ? "높아요" : "낮아요"}.`;
+
+  const reference = `${FINANCIAL_MEDIANS.basis} 중간값 ${shownMedian}${unit}`;
+  const similar = Math.abs(scaledValue - scaledMedian) * 100 <= Math.abs(scaledMedian) * MEDIAN_TOLERANCE_PERCENT;
+  const comparison = similar
+    ? `${reference}와 비슷해요.`
+    : `${reference}보다 ${scaledValue > scaledMedian ? "높아요" : "낮아요"}.`;
+  return { value: `${shownValue}${unit}`, comparison };
 }
 
 function compareDisplayed(value: number, boundary: number, copy: { below: string; equal: string; above: string }): string {
@@ -95,7 +112,7 @@ export function financialConclusion(groupId: FinancialGroupId, metrics: readonly
       });
       const per = metric("per");
       if (per) {
-        const comparison = financialComparison(per);
+        const { comparison } = financialMetricDisplay(per);
         if (comparison) return `이익 대비 주가는 ${comparison}`;
         if (per.note === "negative_earnings") return "적자라 이익 대비 주가를 계산할 수 없어요.";
       }

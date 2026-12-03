@@ -87,14 +87,6 @@ export const TERM_INFO = {
 } as const satisfies Record<string, TermInfo>;
 export type TermKey = keyof typeof TERM_INFO;
 
-export function compareLine(value: number, median: number, basis: string, unit: string): string {
-  const level = Math.abs(value - median) <= Math.abs(median) * 0.1 ? "비슷해요" : value > median ? "높아요" : "낮아요";
-  const shown = median.toLocaleString("ko-KR", { maximumFractionDigits: 1 });
-  return level === "비슷해요"
-    ? `${basis} 중간값 ${shown}${unit}와 비슷해요.`
-    : `${basis} 중간값 ${shown}${unit}보다 ${level}.`;
-}
-
 export type RiskLevel = "낮음" | "보통" | "높음";
 
 // 위험등급은 5가 가장 안전하다(숫자가 클수록 안전).
