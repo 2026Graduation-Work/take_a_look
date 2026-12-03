@@ -5,7 +5,13 @@ import { test } from "node:test";
 import * as glossary from "./copy-glossary.ts";
 import { SIGNAL_WORD } from "./copy-glossary.ts";
 import { contributionWord } from "./display.ts";
-import { FORBIDDEN_COPY } from "./copy-rules.ts";
+import {
+  CARD_BODY_COPY,
+  CARD_BODY_SENTENCE_EXCEPTIONS,
+  CARD_BODY_SENTENCE_LIMIT,
+  FORBIDDEN_COPY,
+  countCopySentences,
+} from "./copy-rules.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -132,4 +138,17 @@ test("용어 사전의 모든 용어에 쉬운 이름, 정의, 읽는 법이 있
   }
   assert.equal(glossary.compareLine(27.9, 11.23, "코스피", "배"), "코스피 중간값 11.2배보다 높아요.");
   assert.equal(glossary.compareLine(11.5, 11.23, "코스피", "배"), "코스피 중간값 11.2배와 비슷해요.");
+});
+
+test("공용 카드 본문은 초안 문장 수 상한과 기존 예외를 지킨다", () => {
+  const counted = Object.entries(CARD_BODY_COPY).map(([key, text]) => [key, countCopySentences(text)] as const);
+  const overLimit = Object.fromEntries(counted.filter(([, count]) => count > CARD_BODY_SENTENCE_LIMIT));
+  const allowed = Object.fromEntries(Object.entries(CARD_BODY_SENTENCE_EXCEPTIONS).map(([key, { sentences }]) => [key, sentences]));
+  assert.deepEqual(overLimit, allowed, `카드 본문은 ${CARD_BODY_SENTENCE_LIMIT}문장까지`);
+});
+
+test("카드 문장 수는 소수점과 날짜를 문장의 끝으로 세지 않는다", () => {
+  assert.equal(countCopySentences(""), 0);
+  assert.equal(countCopySentences("코스피 중간값 11.2배와 비슷해요. 2026.09.21 기준이에요."), 2);
+  assert.equal(countCopySentences("무엇을 살펴볼까요? 순매수 수량을 봐요. 거래량도 확인해요"), 3);
 });

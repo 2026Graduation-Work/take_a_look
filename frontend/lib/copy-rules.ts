@@ -1,3 +1,5 @@
+import { HORIZON_WHY, LIVE_NEWS_SCOPE, PSYCHOLOGY_NOTE, TERM_INFO } from "./copy-glossary.ts";
+
 export interface CopyRule {
   pattern: RegExp;
   reason: string;
@@ -36,3 +38,27 @@ export const FORBIDDEN_COPY: readonly CopyRule[] = [
   { pattern: /실데이터/, reason: "실데이터가 기본이라 표시하지 않는다. 예시 값에만 '예시'를 단다(DESIGN.md 0장)" },
   { pattern: /시그널랩|signal ?lab(?!el)/i, reason: "옛 서비스명 → Take a Look (CHANGELOG.md)" },
 ];
+
+export const CARD_BODY_SENTENCE_LIMIT = 2;
+
+export const CARD_BODY_COPY: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(Object.entries(TERM_INFO).map(([key, { define, read }]) => [
+    `TERM_INFO.${key}`, `${define} ${read}`,
+  ])),
+  HORIZON_WHY,
+  LIVE_NEWS_SCOPE,
+  PSYCHOLOGY_NOTE,
+};
+
+export const CARD_BODY_SENTENCE_EXCEPTIONS = {
+  "TERM_INFO.pbr": { sentences: 3, reason: "낮은 값이 저절로 좋은 판단 근거가 되지 않는 이유를 함께 전해요." },
+  "TERM_INFO.roe": { sentences: 3, reason: "한 해의 수익률과 여러 해의 흐름을 함께 보도록 안내해요." },
+  "TERM_INFO.debt_ratio": { sentences: 3, reason: "은행처럼 빚이 사업에 쓰이는 업종의 비교 맥락을 전해요." },
+  "TERM_INFO.net_buy": { sentences: 3, reason: "부호의 뜻과 거래량을 비교하는 방법을 함께 전해요." },
+};
+
+const sentenceSegmenter = new Intl.Segmenter("ko", { granularity: "sentence" });
+
+export function countCopySentences(text: string): number {
+  return [...sentenceSegmenter.segment(text.trim())].length;
+}
