@@ -174,41 +174,50 @@ export default function PortfolioHeatmap({
               );
               const { holding, amount } = tile;
               const signal = SIGNAL_META[holding.signalLight];
+              const detail = amount > 0
+                ? `${formatAmount(amount)} (${valuesKnown ? `${weightOf(amount)}%` : "비중 미제공"})`
+                : "금액, 비중 미제공";
+              const basis = amount > 0 ? `, ${amountLabel(holding)} 기준` : "";
               return (
-                <Link
+                <div
                   key={holding.code}
                   role="listitem"
-                  href={`/stocks/${holding.code}`}
-                  aria-label={`${holding.name}, ${holding.quantity}주, ${valueLabel(holding, amount)}, ${weightLabel(amount)}, ${HORIZON_AHEAD[horizon]} ${signal.label} 신호`}
-                  aria-describedby={active?.code === holding.code ? popupId : undefined}
-                  className="relative min-h-11 min-w-0 overflow-hidden rounded-md text-white hover:text-white hover:no-underline hover:brightness-110 focus-visible:-outline-offset-2"
-                  style={{ flexGrow: Math.max(amount, 1), flexBasis: 0, backgroundColor: signal.solid }}
-                  onPointerDown={(event) => { pointerType.current = event.pointerType; }}
-                  onPointerEnter={(event) => {
-                    if (event.pointerType === "touch") return;
-                    setActive({ code: holding.code, x: event.clientX, y: event.clientY, input: "pointer" });
-                  }}
-                  onPointerMove={(event) => {
-                    if (event.pointerType === "touch") return;
-                    setActive((current) => current?.code === holding.code && current.input === "pointer"
-                      ? { ...current, x: event.clientX, y: event.clientY } : current);
-                  }}
-                  onPointerLeave={() => setActive((current) => current?.input === "pointer" ? null : current)}
-                  onFocus={(event) => {
-                    if (!event.currentTarget.matches(":focus-visible")) return;
-                    const rect = event.currentTarget.getBoundingClientRect();
-                    setActive({ code: holding.code, x: rect.right, y: rect.top, input: "keyboard" });
-                  }}
-                  onBlur={() => setActive((current) => current?.input === "keyboard" ? null : current)}
-                  onClick={(event) => {
-                    if (pointerType.current !== "touch" || event.detail === 0) return;
-                    event.preventDefault();
-                    setActive((current) => current?.code === holding.code && current.input === "touch" ? null
-                      : { code: holding.code, x: event.clientX, y: event.clientY, input: "touch" });
-                  }}
+                  className="flex min-h-11 min-w-0"
+                  style={{ flexGrow: Math.max(amount, 1), flexBasis: 0 }}
                 >
-                  <HeatmapLabel name={holding.name} detail={amount > 0 ? `${formatAmount(amount)} (${valuesKnown ? `${weightOf(amount)}%` : "비중 미제공"})` : "금액, 비중 미제공"} />
-                </Link>
+                  <Link
+                    href={`/stocks/${holding.code}`}
+                    aria-label={`${holding.name} ${detail}, ${holding.quantity}주${basis}, ${HORIZON_AHEAD[horizon]} ${signal.label} 신호`}
+                    aria-describedby={active?.code === holding.code ? popupId : undefined}
+                    className="relative w-full min-w-0 overflow-hidden rounded-md text-white hover:text-white hover:no-underline hover:brightness-110 focus-visible:-outline-offset-2"
+                    style={{ backgroundColor: signal.solid }}
+                    onPointerDown={(event) => { pointerType.current = event.pointerType; }}
+                    onPointerEnter={(event) => {
+                      if (event.pointerType === "touch") return;
+                      setActive({ code: holding.code, x: event.clientX, y: event.clientY, input: "pointer" });
+                    }}
+                    onPointerMove={(event) => {
+                      if (event.pointerType === "touch") return;
+                      setActive((current) => current?.code === holding.code && current.input === "pointer"
+                        ? { ...current, x: event.clientX, y: event.clientY } : current);
+                    }}
+                    onPointerLeave={() => setActive((current) => current?.input === "pointer" ? null : current)}
+                    onFocus={(event) => {
+                      if (!event.currentTarget.matches(":focus-visible")) return;
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      setActive({ code: holding.code, x: rect.right, y: rect.top, input: "keyboard" });
+                    }}
+                    onBlur={() => setActive((current) => current?.input === "keyboard" ? null : current)}
+                    onClick={(event) => {
+                      if (pointerType.current !== "touch" || event.detail === 0) return;
+                      event.preventDefault();
+                      setActive((current) => current?.code === holding.code && current.input === "touch" ? null
+                        : { code: holding.code, x: event.clientX, y: event.clientY, input: "touch" });
+                    }}
+                  >
+                    <HeatmapLabel name={holding.name} detail={detail} />
+                  </Link>
+                </div>
               );
             })}
           </div>
@@ -263,7 +272,7 @@ export default function PortfolioHeatmap({
       )}
       <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-muted">
         <DotLegend items={SIGNAL_LEGEND} />
-        <span>평가금액 (비중)</span>
+        <span>평가금액 (신호가 있는 종목 중 비중)</span>
         {closeAsOf && staleLabel(closeAsOf) && <span>{closeAsOf.replaceAll("-", ".")} 종가</span>}
         {holdings.some(({ priceBasis }) => priceBasis !== "close") && <span>종가가 없는 종목은 매입금액 기준</span>}
       </p>
