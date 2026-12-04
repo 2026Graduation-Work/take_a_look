@@ -62,6 +62,21 @@ python -m experiments.dataset.collect \
 
 `collect`가 종료 코드 0으로 완료된 뒤 다음 단계로 진행한다. 일부 수집 상태에서 전처리하면 그 입력이 고정된다. 이후 추가 수집이 필요하면 같은 원천 경로와 새 데이터셋 root를 사용해 기존 입력을 보존한다.
 
+### 3-1. 1년 조각으로 2016~2025 모으기
+
+PC를 자주 끄거나 KIND가 해외 IP(GitHub 러너)를 막는 환경에서는 1년 단위 조각으로 모은다. 같은 명령을 반복하면 끝나지 않은 가장 이른 해 하나를 이어서 받는다.
+
+```bash
+python -m experiments.dataset.next_chunk            # 다음 조각
+python -m experiments.dataset.next_chunk --status   # 끝난 해와 남은 해
+python -m experiments.dataset.next_chunk --final    # 모든 해가 끝난 뒤 2016~2025를 공용 캐시에서 한 데이터셋으로
+```
+
+- 조각마다 `workspace/experiments/chunks/datasets/qlib_kospi_<해>`를 쓰고, 원천 캐시 `workspace/experiments/sources/qlib_kospi_chunks`는 함께 쓴다. 설정은 처음 실행 때 `workspace/experiments/chunks/configs/`에 한 번만 만든다.
+- 같은 KRX 계정의 서빙과 겹치지 않게 평일 18:30~19:30, 화~토 06:00~06:40(서울)에는 시작하지 않고, 실행 중 그 시간 10분 전이 되거나 `gh`로 본 `Daily chart serving` 실행이 대기 또는 진행 중이면 수집기를 SIGINT로 멈춘다. 이어서 같은 명령을 다시 실행한다.
+- 강제 종료(전원 차단과 같은 상황) 뒤 같은 명령으로 이어지는 것을 2025 조각에서 확인했다. 2025 조각은 세 번의 실행(예산 소진 1번, 일부러 강제 종료 1번 포함)에 걸쳐 약 1시간이 걸렸고 KIND 캐시 파일은 약 2,300개다.
+- `--final`의 합친 데이터셋은 아래 4절의 `--config`와 `--root`를 `chunks/configs/kospi_2016_2025.yaml`과 `chunks/datasets/qlib_kospi_2016_2025`로 바꿔 전처리한다.
+
 ## 4. 전처리와 독립 가격 검증
 
 ```bash
