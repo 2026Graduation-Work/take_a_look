@@ -265,7 +265,7 @@ export function NewsSentimentPanel({
               aria-label="감성 시점 탐색"
               tabIndex={0}
             >
-              <div style={{ width: `max(100%, ${chartPoints * SENTIMENT_POINT_PX}px)` }}>
+              <div key={selectedSentimentPeriod} className="swap-in" style={{ width: `max(100%, ${chartPoints * SENTIMENT_POINT_PX}px)` }}>
                 <SentimentChart
                   key={selectedSentimentPeriod}
                   days={chartDays}

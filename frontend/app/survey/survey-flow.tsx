@@ -498,7 +498,7 @@ function QuestionPage({
         <p className="mb-0 mt-5 rounded-md bg-field px-4 py-3 text-sm text-body">저장해 둔 응답을 불러왔어요. 이어서 답하면 돼요.</p>
       )}
 
-      <div className="mt-8 flex flex-1 flex-col">
+      <div key={draft.page} className="swap-in mt-8 flex flex-1 flex-col">
         {page.kind === "style" && (
           <fieldset key={page.question.id} className="m-0 flex flex-col gap-5 border-0 p-0">
             <p className="m-0 text-xs text-muted">{page.axis.help}</p>
