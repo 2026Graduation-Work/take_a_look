@@ -38,6 +38,7 @@
 |---|---|
 | [chart-data-contract.md](chart-data-contract.md) | 화면이 차트 서빙 결과에서 실제로 읽는 테이블, 뷰, payload |
 | [data-inventory.md](data-inventory.md) | 화면 수치의 출처와 실데이터 여부(2026-09-24 기준, 갱신 필요) |
+| [research/w6-sector-source.md](research/w6-sector-source.md) | 업종 분류 원천, 이용 조건, 저장 계약 제안 |
 | [../backend/analysis/chart/serving/README.md](../backend/analysis/chart/serving/README.md) | H5, H20 serving 구조, 공개 계약, 검증 상태 |
 | [../backend/analysis/chart/serving/OPERATIONS.md](../backend/analysis/chart/serving/OPERATIONS.md) | H5, H20 실행과 DB 발행 절차 |
 | [../backend/analysis/chart/experiments/backtest/EXECUTION_SPEC.md](../backend/analysis/chart/experiments/backtest/EXECUTION_SPEC.md) | 백테스트 체결 순서, 장벽 기준, 비용, 회귀 방지 테스트 |
