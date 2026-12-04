@@ -33,7 +33,7 @@ export default function SignOutButton({ className, label }: { className?: string
       <ConfirmButton
         ask={state.mode === "demo"}
         title="데모에서 로그아웃할까요?"
-        message="데모에서 저장한 성향 진단 결과, 보유 종목, 관심 종목, 판단 메모가 이 브라우저에서 삭제돼요. 계속 쓰려면 이메일로 시작해 주세요."
+        message="데모에서 저장한 성향 진단 결과, 보유 종목, 관심 종목, 판단 메모, 판단 기록이 이 브라우저에서 삭제돼요. 계속 쓰려면 이메일로 시작해 주세요."
         confirmLabel="로그아웃"
         onConfirm={() => void handleSignOut()}
         disabled={submitting}

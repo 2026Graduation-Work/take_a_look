@@ -202,11 +202,16 @@ export async function signOut(): Promise<void> {
     if (error) signOutError = new Error(`로그아웃 실패: ${error.message}`);
   }
 
+  const demoDecisions = demo && window.indexedDB ? await import("./decision-review/demo") : null;
   if (demo) clearDemoReadingHistory();
   window.localStorage.removeItem(DEMO_SESSION_STORAGE_KEY);
-  window.localStorage.removeItem(STORAGE_KEYS.holdings);
-  clearSavedProfile();
-  window.dispatchEvent(new Event(AUTH_UPDATED_EVENT));
+  try {
+    await demoDecisions?.clearEndedDemoDecisions();
+  } finally {
+    window.localStorage.removeItem(STORAGE_KEYS.holdings);
+    clearSavedProfile();
+    window.dispatchEvent(new Event(AUTH_UPDATED_EVENT));
+  }
 
   if (signOutError) throw signOutError;
 }

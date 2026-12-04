@@ -22,6 +22,51 @@ async function startDemo(page: Page) {
   await expect(page).toHaveURL("/");
 }
 
+function hasSavedDemoDecisions(page: Page) {
+  return page.evaluate(async () => {
+    const name = "takealook-decision-demo-v1";
+    if (!(await indexedDB.databases()).some((database) => database.name === name)) return false;
+
+    return new Promise<boolean>((resolve, reject) => {
+      const open = indexedDB.open(name);
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction("decisions");
+        const request = tx.objectStore("decisions").get("state");
+        tx.oncomplete = () => {
+          db.close();
+          resolve(request.result !== undefined);
+        };
+        tx.onabort = () => {
+          db.close();
+          reject(tx.error);
+        };
+      };
+    });
+  });
+}
+
+for (const route of ["/", "/profile"]) {
+  test(`데모: ${route}를 직접 열어 로그아웃하면 로컬 판단 기록을 지운다`, async ({ page }) => {
+    await startDemo(page);
+    await page.goto(SAMSUNG_REVIEW);
+    await page.getByRole("textbox", { name: "투자 전에 기대한 점", exact: true }).fill(ORIGINAL);
+    await page.getByRole("button", { name: "판단 기록 저장", exact: true }).click();
+    await expect(page).toHaveURL(DECISION_URL);
+    expect(await hasSavedDemoDecisions(page)).toBe(true);
+
+    await page.goto(route);
+    await page.getByLabel("김민지 계정 메뉴").click();
+    await page.getByRole("button", { name: "로그아웃", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("판단 기록이 이 브라우저에서 삭제돼요.");
+    await dialog.getByRole("button", { name: "로그아웃", exact: true }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    expect(await hasSavedDemoDecisions(page)).toBe(false);
+  });
+}
+
 async function signUp(page: Page, email: string) {
   await page.goto("/login");
   await page.getByRole("button", { name: "이메일로 시작" }).click();
