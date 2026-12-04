@@ -7,13 +7,15 @@ function metric(key: string, value: number | null, note: string | null = null): 
   return { key, value, note, label: key, unit: key === "per" || key === "pbr" ? "배" : "%", basis: "" };
 }
 
-test("수익성은 표시한 영업이익률이 0%인지 구분한다", () => {
+test("수익성은 매출 100원당 본업의 손익과 반올림한 0%를 구분한다", () => {
   const cases = [
-    [-0.1, "본업의 이익률이 0%보다 낮아요."],
-    [-0.04, "표시한 영업이익률은 0%예요."],
+    [-6.6, "매출 100원당 본업에서 약 6.6원의 손실이 났어요."],
+    [-0.05, "매출 100원당 본업에서 약 0.1원의 손실이 났어요."],
+    [-0.0499, "표시한 영업이익률은 0%예요."],
     [0, "표시한 영업이익률은 0%예요."],
-    [0.04, "표시한 영업이익률은 0%예요."],
-    [0.1, "본업의 이익률이 0%보다 높아요."],
+    [0.0499, "표시한 영업이익률은 0%예요."],
+    [0.05, "매출 100원당 본업에서 약 0.1원의 이익을 남겼어요."],
+    [6.6, "매출 100원당 본업에서 약 6.6원의 이익을 남겼어요."],
   ] as const;
   for (const [value, expected] of cases) {
     assert.equal(financialConclusion("profitability", [metric("roe", 10), metric("operating_margin", value)]), expected, String(value));
@@ -21,16 +23,26 @@ test("수익성은 표시한 영업이익률이 0%인지 구분한다", () => {
   assert.equal(financialMetricDisplay(metric("operating_margin", -0.04)).value, "0%");
 });
 
-test("영업이익률을 확인할 수 없으면 자기자본 수익률을 0%와 비교한다", () => {
-  const cases = [
-    [-0.1, "자기자본 수익률이 0%보다 낮아요."],
-    [0, "표시한 자기자본 수익률은 0%예요."],
-    [0.1, "자기자본 수익률이 0%보다 높아요."],
-    [null, "영업이익률과 자기자본 수익률을 확인할 수 없어요."],
-  ] as const;
-  for (const [value, expected] of cases) {
-    assert.equal(financialConclusion("profitability", [metric("operating_margin", null), metric("roe", value)]), expected);
+test("영업이익률 자료가 없을 때 자기자본 수익률만 있는 경우와 둘 다 없는 경우를 구분한다", () => {
+  for (const value of [-0.1, 0, 0.1]) {
+    assert.equal(
+      financialConclusion("profitability", [metric("operating_margin", null), metric("roe", value)]),
+      "영업이익률 자료가 없어 자기자본 수익률만 확인할 수 있어요.",
+    );
   }
+  assert.equal(
+    financialConclusion("profitability", [metric("operating_margin", null), metric("roe", null)]),
+    "영업이익률과 자기자본 수익률을 확인할 수 없어요.",
+  );
+});
+
+test("자기자본 수익률에는 회사 값만 표시하고 영업이익률은 중간값과 비교한다", () => {
+  const roe = { ...metric("roe", 7.5), basis: "지배주주 순이익 6원 ÷ 평균 지배주주지분 80원" };
+  assert.deepEqual(financialMetricDisplay(roe), { value: "7.5%", comparison: null });
+  assert.deepEqual(financialMetricDisplay(metric("operating_margin", 6.6)), {
+    value: "6.6%",
+    comparison: "코스피 중간값 3.8%보다 높아요.",
+  });
 });
 
 test("안정성은 100%를 비교 기준으로 쓰고 음수와 결측을 구분한다", () => {
