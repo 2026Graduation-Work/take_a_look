@@ -51,11 +51,13 @@ def serving_active():
     """True if a Daily chart serving run is queued or running; None if gh is unavailable."""
     if not shutil.which("gh"):
         return None
-    out = subprocess.run(["gh", "run", "list", "--workflow", "Daily chart serving", "--limit", "5",
-                          "--json", "status"], capture_output=True, text=True, timeout=60)
-    if out.returncode:
+    try:  # a hung or garbled gh must not kill this loop and leave the collector running unwatched
+        out = subprocess.run(["gh", "run", "list", "--workflow", "Daily chart serving", "--limit", "5",
+                              "--json", "status"], capture_output=True, text=True, timeout=60)
+        runs = json.loads(out.stdout) if not out.returncode else None
+    except (subprocess.TimeoutExpired, ValueError):
         return None
-    return any(run["status"] in {"queued", "in_progress", "waiting", "pending"} for run in json.loads(out.stdout))
+    return None if runs is None else any(run["status"] in {"queued", "in_progress", "waiting", "pending"} for run in runs)
 
 
 def chunk_config(year, last=None):
