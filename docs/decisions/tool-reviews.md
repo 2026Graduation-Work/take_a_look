@@ -229,7 +229,7 @@
 | --- | --- |
 | 고른 함수 | `experiments/evaluation/metrics.py`의 `summarize_daily_ic`(날짜별 IC의 평균, 표준편차, ICIR, 양인 날 비율). 연구 스크립트(E0)만 쓰는 순수 계산이고 서빙과 `shared/` 해시 계약 밖이다 |
 | 걸린 시간 | 패키지를 받은 16:35부터 `gate` 통과 16:39까지 약 5분. 대부분은 입력 형식 맞추기였다 |
-| 막힌 곳 | 생성 입력 209건이 모두 예외였다. 인자가 `pd.Series`인데 기록 형식(JSON)으로는 Series를 만들 수 없고, `--from-tests`도 테스트가 `experiments.evaluation.metrics`로 불러 0건을 잡았다. 복제본에서만 인자를 `list[float]`로 받게 한 줄 고친 뒤에야 실제 값 208건이 기록됐다. pandas, numpy 객체를 주고받는 함수가 대부분인 이 레포에서는 이 단계가 매번 필요하다 |
+| 막힌 곳 | 처음 생성 입력 9건이 모두 예외였다. 인자가 `pd.Series`인데 기록 형식(JSON)으로는 Series를 만들 수 없고, `--from-tests`도 테스트가 `experiments.evaluation.metrics`로 불러 0건을 잡았다. 복제본에서만 인자를 `list[float]`로 받게 한 줄 고친 뒤에야 실제 값 208건이 기록됐다. pandas, numpy 객체를 주고받는 함수가 대부분인 이 레포에서는 이 단계가 매번 필요하다 |
 | 결과 일치 | 기록 208건 정확히 일치. 첫 `gate`는 새로 뽑은 입력에서 `[-0.0, -0.0]`의 평균 부호가 numpy(+0)와 달라 실패했고, 합의 시작값을 고친 뒤 서로 다른 시드로 세 번 통과했다. pandas 평균, 분산과 같은 비트를 내려면 numpy의 쌍별 합 순서를 직접 옮겨야 했다 |
 | 속도 | `bench` 기준 호출당 185,644ns → 1,321ns(140배). 입력이 수십 개인 목록이라 pandas Series를 만드는 고정 비용이 대부분이다. 실제 쓰임(하루 한 번 수천 일 요약)에서는 체감 차이가 없다 |
 | 바뀐 전역 설정 | 없음. `setup --dry-run`이 바꾸겠다고 한 7곳(`~/.claude.json`, `~/.codex/config.toml`, `~/.gemini/settings.json`, `~/.config/opencode/opencode.json`, 세 에이전트의 `skills/rust-anything`)은 `setup`을 실행하지 않아 그대로다. 앞의 두 파일에 `rust-anything` 항목이 없고 나머지는 여전히 없음을 확인했다. 빌드 캐시 `~/.cache/rust-anything/target`(353MB)은 `rust-anything clean`으로 지웠다 |
