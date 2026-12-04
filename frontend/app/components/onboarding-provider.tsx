@@ -155,8 +155,8 @@ function OnboardingLoading() {
   return (
     <>
       <BrandHeader />
-      <main className="page grid min-h-[calc(100dvh-3.5rem)] content-start bg-page pb-12 pt-10">
-        <div className="flex flex-col items-start gap-5" aria-live="polite">
+      <main className="page grid min-h-[calc(100dvh-3.5rem)] place-items-center bg-page">
+        <div className="flex flex-col items-center gap-5" aria-live="polite">
           <span className="size-6 animate-spin rounded-full border-2 border-track border-t-brand-accent" />
           <span className="text-sm font-semibold text-muted">로그인 상태 확인 중</span>
         </div>
@@ -180,7 +180,7 @@ function OnboardingError({
   return (
     <>
       <BrandHeader />
-      <main className="page grid min-h-[calc(100dvh-3.5rem)] content-start bg-page pb-12 pt-10">
+      <main className="page grid min-h-[calc(100dvh-3.5rem)] place-items-center bg-page">
         <section className="w-full max-w-[460px] surface p-7">
           <h1 className="text-xl font-semibold text-ink">{title}</h1>
           <p role="alert" className="mt-2 text-sm text-muted">
