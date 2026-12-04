@@ -78,7 +78,7 @@ export default function LoginForm() {
   return (
     <>
       <BrandHeader />
-      <main className="grid min-h-[calc(100dvh-3.5rem)] place-items-center bg-page px-4 py-10">
+      <main className="page grid min-h-[calc(100dvh-3.5rem)] place-items-center bg-page py-10">
         <section className="surface flex w-full max-w-[400px] flex-col gap-6 px-6 py-9 sm:px-9">
           <div className="flex flex-col items-center gap-3 text-center">
             <Wordmark size={36} className="text-2xl" />
