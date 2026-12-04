@@ -136,6 +136,19 @@ for (const { turnover, typeLabel, order } of [
   });
 }
 
+test("390px에서 매출과 이익 안내가 두 지표를 한 영역에 강조해요", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await finishDemo(page);
+  await open(page);
+  await replay(page).click();
+  await advanceUntil(page, message(page).getByRole("heading", { name: "매출과 이익", exact: true }));
+
+  const highlight = activePanel(page).locator(".driver-active-element");
+  await expect(highlight.getByText("영업이익률", { exact: true })).toBeInViewport();
+  await expect(highlight.getByRole("button", { name: "매출 증가율 설명 보기" })).toBeInViewport();
+  await expect(highlight.getByRole("heading", { name: "안정성", exact: true })).toHaveCount(0);
+});
+
 test("첫 방문 안내 줄 없이 가이드로 언제든 다시 시작해요", async ({ page }) => {
   await finishDemo(page);
   await open(page);

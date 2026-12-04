@@ -10,62 +10,73 @@ import MoreList from "./more-list";
 import { Stat, StatRow } from "./stat";
 import TermLabel from "./term-tip";
 
-export const FINANCIAL_GROUPS = COMPANY_FINANCIAL_GROUPS.flatMap(({ title, readingTarget, keys }) =>
-  readingTarget ? [{ title, readingTarget, keys: Array.from<string>(keys) }] : [],
-);
+export const FINANCIAL_GROUPS = COMPANY_FINANCIAL_GROUPS.map(({ readingTarget, sections }) => ({
+  readingTarget,
+  keys: sections.flatMap<string>(({ keys }) => keys),
+}));
 
 export function FinancialPanel({ financial, marketAsOf, readingMetricKey }: { financial: FinancialSnapshot | null; marketAsOf: string; readingMetricKey?: string }) {
   if (!financial) return <Unavailable>이 종목은 아직 재무를 모으지 않아요. 로그인한 계정의 보유 종목이나 관심 종목에 넣으면 매주 월요일 오전에 최신 정기보고서로 채워요.</Unavailable>;
 
-  const groups = COMPANY_FINANCIAL_GROUPS.map((group) => ({
-    ...group,
-    metrics: group.keys.flatMap((key) => {
-      const metric = financial.metrics.find((item) => item.key === key);
-      return metric ? [{ ...metric, key }] : [];
-    }),
-  })).filter(({ metrics }) => metrics.length > 0);
+  const groups = COMPANY_FINANCIAL_GROUPS.map(({ readingTarget, sections }) => ({
+    readingTarget,
+    sections: sections.map((section) => ({
+      ...section,
+      metrics: section.keys.flatMap((key) => {
+        const metric = financial.metrics.find((item) => item.key === key);
+        return metric ? [{ ...metric, key }] : [];
+      }),
+    })).filter(({ metrics }) => metrics.length > 0),
+  })).filter(({ sections }) => sections.length > 0);
   if (!groups.length) return <Unavailable>지금은 재무 지표를 확인하기 어려워요. 회사가 공개한 자료는 최근 공시에서 찾아볼 수 있어요.</Unavailable>;
 
   const priceDate = financial.valuationPriceAsOf;
   return (
     <>
       <div className="flex flex-col gap-6">
-        {groups.map(({ id, title, readingTarget, metrics }) => (
-          <section key={id} aria-labelledby={`financial-group-${id}`} className="flex flex-col gap-2">
-            <h3 id={`financial-group-${id}`} data-reading-target={readingTarget} className="m-0 text-lg font-semibold">{title}</h3>
-            <Conclusion>{financialConclusion(id, metrics)}</Conclusion>
-            <StatRow>
-              {metrics.map((metric) => {
-                const { value, comparison } = financialMetricDisplay(metric);
-                return (
-                  <div key={metric.key} data-reading-target={metric.key === readingMetricKey ? "company-metric" : undefined}>
-                    <Stat
-                      label={<TermLabel term={metric.key} />}
-                      value={value}
-                      comparison={value === null
-                        ? metric.note === "negative_earnings" ? "적자라 계산하지 않아요." : "계산할 자료가 모자라요."
-                        : comparison ?? undefined}
-                    />
-                  </div>
-                );
-              })}
-            </StatRow>
-            <details className="disclosure">
-              <summary>계산 근거</summary>
-              <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0 text-xs font-normal text-muted tabular-nums">
-                {metrics.map(({ key, label, basis }) => <li key={key}>{label} = {basis}</li>)}
-              </ul>
-              <p className="m-0 mt-3 text-2xs text-muted tabular-nums">DART 정기보고서, {financial.period}</p>
-              {id === "valuation" && priceDate && showLocalAsOf(priceDate, marketAsOf) && (
-                <p className="m-0 mt-2 text-2xs text-muted tabular-nums">PER/PBR 주가 {priceDate.replaceAll("-", ".")} 종가 기준</p>
-              )}
-              <p className="m-0 mt-2 text-2xs text-muted tabular-nums">
-                {FINANCIAL_MEDIANS.basis} {FINANCIAL_MEDIANS.companies}개사의 {FINANCIAL_MEDIANS.fiscal_year}년 사업보고서에서 지표별로 계산할 수 있는 값을 모아 중간값을 구했어요.
-                {id === "valuation" && ` 시가총액은 ${FINANCIAL_MEDIANS.as_of.replaceAll("-", ".")} 기준이에요.`}
-              </p>
-            </details>
-          </section>
-        ))}
+        {groups.map(({ readingTarget, sections }) => {
+          const earnings = readingTarget === "company-earnings";
+          return (
+            <div key={readingTarget} data-reading-target={earnings ? readingTarget : undefined} className={earnings ? "grid grid-cols-2 items-start gap-4" : undefined}>
+              {sections.map(({ id, title, metrics }) => (
+                <section key={id} aria-labelledby={`financial-group-${id}`} className={`flex min-w-0 flex-col ${earnings ? "gap-0.5 sm:gap-2" : "gap-2"}`}>
+                  <h3 id={`financial-group-${id}`} data-reading-target={earnings ? undefined : readingTarget} className="m-0 text-lg font-semibold">{title}</h3>
+                  <Conclusion>{financialConclusion(id, metrics)}</Conclusion>
+                  <StatRow>
+                    {metrics.map((metric) => {
+                      const { value, comparison } = financialMetricDisplay(metric);
+                      return (
+                        <div key={metric.key} data-reading-target={metric.key === readingMetricKey ? "company-metric" : undefined}>
+                          <Stat
+                            label={<TermLabel term={metric.key} />}
+                            value={value}
+                            comparison={value === null
+                              ? metric.note === "negative_earnings" ? "적자라 계산하지 않아요." : "계산할 자료가 모자라요."
+                              : comparison ?? undefined}
+                          />
+                        </div>
+                      );
+                    })}
+                  </StatRow>
+                  <details className="disclosure">
+                    <summary>계산 근거</summary>
+                    <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0 text-xs font-normal text-muted tabular-nums">
+                      {metrics.map(({ key, label, basis }) => <li key={key}>{label} = {basis}</li>)}
+                    </ul>
+                    <p className="m-0 mt-3 text-2xs text-muted tabular-nums">DART 정기보고서, {financial.period}</p>
+                    {id === "valuation" && priceDate && showLocalAsOf(priceDate, marketAsOf) && (
+                      <p className="m-0 mt-2 text-2xs text-muted tabular-nums">PER/PBR 주가 {priceDate.replaceAll("-", ".")} 종가 기준</p>
+                    )}
+                    <p className="m-0 mt-2 text-2xs text-muted tabular-nums">
+                      {FINANCIAL_MEDIANS.basis} {FINANCIAL_MEDIANS.companies}개사의 {FINANCIAL_MEDIANS.fiscal_year}년 사업보고서에서 지표별로 계산할 수 있는 값을 모아 중간값을 구했어요.
+                      {id === "valuation" && ` 시가총액은 ${FINANCIAL_MEDIANS.as_of.replaceAll("-", ".")} 기준이에요.`}
+                    </p>
+                  </details>
+                </section>
+              ))}
+            </div>
+          );
+        })}
       </div>
       <Why>코스피 중간값으로 여러 업종의 회사들과 견줘 볼 수 있어요.</Why>
     </>

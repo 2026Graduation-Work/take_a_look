@@ -3,19 +3,33 @@ import FINANCIAL_MEDIANS from "./financial-medians.json" with { type: "json" };
 import type { FinancialMetric } from "./providers/index.ts";
 
 export const COMPANY_FINANCIAL_GROUPS = [
-  { id: "profitability", title: "수익성", keys: ["operating_margin", "roe"], readingTarget: "company-earnings" },
-  { id: "stability", title: "안정성", keys: ["debt_ratio"], readingTarget: "company-debt" },
-  { id: "growth", title: "성장성", keys: ["revenue_growth"], readingTarget: undefined },
-  { id: "valuation", title: "가치", keys: ["per", "pbr"], readingTarget: "company-valuation" },
+  {
+    readingTarget: "company-earnings",
+    sections: [
+      { id: "profitability", title: "수익성", keys: ["operating_margin", "roe"] },
+      { id: "growth", title: "성장성", keys: ["revenue_growth"] },
+    ],
+  },
+  {
+    readingTarget: "company-debt",
+    sections: [{ id: "stability", title: "안정성", keys: ["debt_ratio"] }],
+  },
+  {
+    readingTarget: "company-valuation",
+    sections: [{ id: "valuation", title: "가치", keys: ["per", "pbr"] }],
+  },
 ] as const satisfies readonly {
-  id: string;
-  title: string;
-  keys: readonly (keyof typeof FINANCIAL_MEDIANS.metrics)[];
-  readingTarget: CompanyReadingGroup | undefined;
+  readingTarget: CompanyReadingGroup;
+  sections: readonly {
+    id: string;
+    title: string;
+    keys: readonly (keyof typeof FINANCIAL_MEDIANS.metrics)[];
+  }[];
 }[];
 
-type FinancialGroupId = (typeof COMPANY_FINANCIAL_GROUPS)[number]["id"];
-type FinancialMetricKey = (typeof COMPANY_FINANCIAL_GROUPS)[number]["keys"][number];
+type FinancialSection = (typeof COMPANY_FINANCIAL_GROUPS)[number]["sections"][number];
+type FinancialGroupId = FinancialSection["id"];
+type FinancialMetricKey = FinancialSection["keys"][number];
 
 const NO_CHANGE = 0;
 const DEBT_EQUALS_EQUITY = 100;
