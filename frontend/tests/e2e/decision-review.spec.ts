@@ -99,9 +99,9 @@ async function signUp(page: Page, email: string) {
 }
 
 async function appendReview(page: Page, thought: string, learning: string, next: string, source?: string) {
-  await page.getByRole("textbox", { name: "지금 생각", exact: true }).fill(thought);
-  await page.getByRole("textbox", { name: "알게 된 점", exact: true }).fill(learning);
-  const nextCheck = page.getByRole("textbox", { name: "다음에 확인할 점", exact: true });
+  await page.getByRole("textbox", { name: "지금 생각 (필수)", exact: true }).fill(thought);
+  await page.getByRole("textbox", { name: "알게 된 점 (선택)", exact: true }).fill(learning);
+  const nextCheck = page.getByRole("textbox", { name: "다음에 확인할 점 (필수)", exact: true });
   await nextCheck.fill(next);
   if (source) {
     const form = page.locator("form").filter({ has: nextCheck });
@@ -110,6 +110,9 @@ async function appendReview(page: Page, thought: string, learning: string, next:
   }
   await page.getByRole("button", { name: "점검 저장", exact: true }).click();
   await expect(nextCheck).toHaveValue("");
+  const notice = page.getByRole("status").filter({ hasText: "점검을 따로 저장했어요." });
+  await expect(notice).toBeFocused();
+  await expect(notice).toBeInViewport({ ratio: 1 });
 }
 
 test("데모: 판단 원본과 각 점검의 일정을 목록·새 탭에서 다시 읽는다", async ({ page, context }) => {
@@ -134,6 +137,17 @@ test("데모: 판단 원본과 각 점검의 일정을 목록·새 탭에서 다
   await expect(page.getByText("매도 지시가 아님", { exact: false })).toBeVisible();
   await expect(page.getByLabel("회사에서 낸 자료를 직접 확인했나요?", { exact: true })).toHaveValue("not_answered");
   await expect(page.getByText("다온전자", { exact: true })).toHaveCount(0);
+
+  await expect(page.getByRole("radio", { name: "일정 유지", exact: true })).toHaveCSS("accent-color", "rgb(141, 198, 63)");
+  const thought = page.getByRole("textbox", { name: "지금 생각 (필수)", exact: true });
+  const nextCheck = page.getByRole("textbox", { name: "다음에 확인할 점 (필수)", exact: true });
+  const saveReview = page.getByRole("button", { name: "점검 저장", exact: true });
+  await expect(page.getByText("알게 된 점 (선택)", { exact: true })).toBeVisible();
+  await saveReview.click();
+  await expect(thought).toBeFocused();
+  await thought.fill("비용은 한 번 더 확인할래요.");
+  await saveReview.click();
+  await expect(nextCheck).toBeFocused();
 
   await appendReview(page, "비용은 한 번 더 확인할래요.", "당시 읽지 않은 자료가 있었어요.", "다음 보고서에서 비용을 다시 볼래요.");
   await page.getByRole("radio", { name: "일정 바꾸기" }).check();
@@ -174,7 +188,7 @@ test("데모: 판단 원본과 각 점검의 일정을 목록·새 탭에서 다
   await expect(secondTab.getByText("다음에 같은 분기끼리 비교해요.", { exact: true }).first()).toBeVisible();
   await secondTab.reload();
   await expect(secondTab.getByText(ORIGINAL, { exact: true })).toBeVisible();
-  await expect(secondTab.getByRole("textbox", { name: "지금 생각", exact: true })).toHaveValue("");
+  await expect(secondTab.getByRole("textbox", { name: "지금 생각 (필수)", exact: true })).toHaveValue("");
   await secondTab.close();
 
   await page.goto("/");
@@ -208,7 +222,7 @@ test("데모: 작성 중 기록 목록을 열 때 취소하면 초안을 보존�
   await page.getByRole("button", { name: "판단 기록 저장" }).click();
   await expect(page).toHaveURL(DECISION_URL);
   const savedUrl = page.url();
-  const thought = page.getByRole("textbox", { name: "지금 생각", exact: true });
+  const thought = page.getByRole("textbox", { name: "지금 생각 (필수)", exact: true });
   await thought.fill("다음 보고서에서 비용을 볼래요.");
   const cancelReview = page.waitForEvent("dialog").then((dialog) => dialog.dismiss());
   await Promise.all([cancelReview, list.click()]);
@@ -229,8 +243,8 @@ test("데모: 브라우저 뒤로 가기 뒤 같은 기록의 점검 초안을 �
   await startDemo(page);
   await page.goto(REVIEW);
   await page.getByRole("button", { name: "예시 기록 보기" }).click();
-  const thought = page.getByLabel("지금 생각", { exact: true });
-  const next = page.getByLabel("다음에 확인할 점", { exact: true });
+  const thought = page.getByLabel("지금 생각 (필수)", { exact: true });
+  const next = page.getByLabel("다음에 확인할 점 (필수)", { exact: true });
   const list = page.getByRole("link", { name: "기록 목록", exact: true });
   await thought.fill("다음 보고서를 기다리는 중");
   await next.fill("계속 관찰");
@@ -350,7 +364,7 @@ test("로그인: 가격 정정과 점검을 함께 쓰면 각각의 초안을 �
 
   const priceSection = page.getByRole("button", { name: "가격 변화", exact: true });
   const reason = page.getByLabel("가격을 다시 확인하는 이유");
-  const thought = page.getByLabel("지금 생각", { exact: true });
+  const thought = page.getByLabel("지금 생각 (필수)", { exact: true });
   const list = page.getByRole("link", { name: "기록 목록", exact: true });
   const correction = "종가 정정 공시를 확인했어요";
   async function cancelLeaving() {

@@ -541,6 +541,7 @@ begin
     ])
     or not decision_review_private.valid_text(p_input->'stock_code', true)
     or candidate.stock_code !~ '^[0-9A-Z]{6}$'
+    or (legacy is not null and p_input->>'expectation' is not null)
     or not decision_review_private.valid_text(p_input->'expectation', legacy is null)
     or not decision_review_private.valid_text(p_input->'contrary', false)
     or not decision_review_private.valid_recheck(candidate.recheck, true)

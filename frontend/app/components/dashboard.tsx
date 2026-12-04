@@ -15,7 +15,7 @@ import { useSignalHorizon } from "@/lib/use-signal-horizon";
 import StockRow from "./stock-card";
 import { useStockSearch } from "./use-stock-search";
 import { useStockMarks } from "./stock-marks";
-import { loadHoldingQuotes, type HoldingQuotes } from "../portfolio/holding-quotes";
+import { loadHoldingQuotes, type HoldingQuoteResult } from "../portfolio/holding-quotes";
 import {
   getAuthenticatedDashboardData,
   type DashboardData,
@@ -63,19 +63,20 @@ function HoldingConcentrationLink({ positions }: { positions: HoldingPosition[] 
   const publicData = isSupabaseConfigured();
   const issue = savedHoldingsIssue(positions);
   const codeKey = publicData && !issue ? positions.map(({ code }) => code).join(",") : "";
-  const [result, setResult] = useState<{ codeKey: string; quotes: HoldingQuotes } | null>(null);
+  const [result, setResult] = useState<{ codeKey: string; value: HoldingQuoteResult } | null>(null);
   useEffect(() => {
     if (!codeKey) return;
     let active = true;
-    void loadHoldingQuotes(getSupabaseClient(), codeKey.split(",")).then((quotes) => {
-      if (active) setResult({ codeKey, quotes });
+    void loadHoldingQuotes(getSupabaseClient(), codeKey.split(",")).then((value) => {
+      if (active) setResult({ codeKey, value });
     });
     return () => { active = false; };
   }, [codeKey]);
 
-  if (codeKey && result?.codeKey !== codeKey) return null;
-  const summary = issue ? null : summarizeConcentration(positions.map(({ code, quantity }) => {
-    const quote = result?.quotes.get(code);
+  const quoteResult = result?.codeKey === codeKey ? result.value : null;
+  if (codeKey && !quoteResult) return null;
+  const summary = issue || quoteResult?.kind === "failed" ? null : summarizeConcentration(positions.map(({ code, quantity }) => {
+    const quote = quoteResult?.quotes.get(code);
     const demo = publicData ? undefined : stockDetails[code];
     return {
       code,
@@ -87,7 +88,7 @@ function HoldingConcentrationLink({ positions }: { positions: HoldingPosition[] 
     };
   }), null);
 
-  let label = "저장한 보유 종목 확인";
+  let label = quoteResult?.kind === "failed" ? "시세를 불러오지 못했어요." : "저장한 보유 종목 확인";
   if (summary?.kind === "unavailable") label = "보유 비중을 계산할 종가가 없어요.";
   if (summary?.kind === "available") {
     const scope = summary.excludedCount > 0 ? "종가를 확인한 종목 중 " : "";

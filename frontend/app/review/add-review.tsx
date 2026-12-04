@@ -99,10 +99,10 @@ export default function AddReview({ detail, identity, price, refresh, reloadPric
     <form key={draftVersion} onSubmit={submit} className="surface grid min-w-0 gap-6 p-6">
       <h2 className="text-xl font-semibold">이번 점검 남기기</h2>
       <fieldset disabled={command.pending} className="grid min-w-0 gap-6">
-        <TextField name="current" label="지금 생각" required />
+        <TextField name="current" label="지금 생각 (필수)" required />
         <ChecklistFields questions={record.checklist} historical />
-        <TextField name="learning" label="알게 된 점" />
-        <TextField name="next" label="다음에 확인할 점" required maxLength={240} />
+        <TextField name="learning" label="알게 된 점 (선택)" />
+        <TextField name="next" label="다음에 확인할 점 (필수)" required maxLength={240} />
         <SourceFields />
         <fieldset className="grid gap-2">
           <legend className="mb-2 font-semibold">다시 볼 일정</legend>
@@ -110,7 +110,8 @@ export default function AddReview({ detail, identity, price, refresh, reloadPric
             ["keep", "일정 유지"], ["clear", "일정 해제"], ["set", "일정 바꾸기"],
           ] as const).map(([value, label]) => (
             <label key={value} className="flex min-h-11 items-center gap-2">
-              <input type="radio" name="schedule" checked={schedule === value} onChange={() => draft.set("schedule", value)} />{label}
+              <input type="radio" name="schedule" className="accent-brand-accent"
+                checked={schedule === value} onChange={() => draft.set("schedule", value)} />{label}
             </label>
           ))}
           {schedule === "set" && (

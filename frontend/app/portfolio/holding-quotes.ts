@@ -10,6 +10,8 @@ export type HoldingQuotes = Map<string, {
   signalDate?: string;
 }>;
 
+export type HoldingQuoteResult = { kind: "ready"; quotes: HoldingQuotes } | { kind: "failed" };
+
 type QuoteRow = {
   stock_code: string;
   close: unknown;
@@ -21,10 +23,10 @@ type QuoteRow = {
 
 const LIGHT = { up: "positive", flat: "neutral", down: "negative" } as const;
 
-export async function loadHoldingQuotes(client: Pick<SupabaseClient, "from"> | null, codes: string[]): Promise<HoldingQuotes> {
+export async function loadHoldingQuotes(client: Pick<SupabaseClient, "from"> | null, codes: string[]): Promise<HoldingQuoteResult> {
   const quotes: HoldingQuotes = new Map();
   const unique = [...new Set(codes.filter((code) => /^[0-9A-Z]{6}$/.test(code)))];
-  if (!client || !unique.length) return quotes;
+  if (!client || !unique.length) return { kind: "ready", quotes };
 
   const { data, error } = await client
     .from("latest_chart_signal_snapshots")
@@ -32,7 +34,7 @@ export async function loadHoldingQuotes(client: Pick<SupabaseClient, "from"> | n
     .eq("horizon", 20)
     .in("stock_code", unique)
     .overrideTypes<QuoteRow[], { merge: false }>();
-  if (error) return quotes;
+  if (error) return { kind: "failed" };
 
   for (const row of data ?? []) {
     const close = typeof row.close === "number" && Number.isFinite(row.close) && row.close > 0 ? row.close : undefined;
@@ -49,5 +51,5 @@ export async function loadHoldingQuotes(client: Pick<SupabaseClient, "from"> | n
       signalDate: direction && isCalendarDate(row.as_of) ? row.as_of : undefined,
     });
   }
-  return quotes;
+  return { kind: "ready", quotes };
 }

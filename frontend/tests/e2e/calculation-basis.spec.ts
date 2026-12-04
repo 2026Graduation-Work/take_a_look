@@ -97,7 +97,7 @@ test("종목 상세는 주가, 개인화 안내, 판단 근거 탭을 이어서 
   await expectWideTab(company);
   const financial = company.getByRole("region", { name: "회사 상태" });
   const groups = [
-    { title: "수익성", conclusion: "본업의 이익률이 0%보다 높아요.", values: ["6.6%", "9.4%"], medians: ["3.8%", "4.4%"], term: "자기자본 수익률(ROE)" },
+    { title: "수익성", conclusion: "매출 100원당 본업에서 약 6.6원의 이익을 남겼어요.", values: ["6.6%", "9.4%"], medians: ["3.8%"], term: "자기자본 수익률(ROE)" },
     { title: "성장성", conclusion: "매출이 지난해 같은 기간보다 늘었어요.", values: ["5.6%"], medians: ["2.9%"], term: "매출 증가율" },
     { title: "안정성", conclusion: "빚이 자기 돈보다 많아요.", values: ["104.8%"], medians: ["96.3%"], term: "부채비율" },
     { title: "가치", conclusion: "주가가 주당 순자산보다 낮아요.", values: ["8.6배", "0.8배"], medians: ["11.2배", "0.5배"], term: "이익 대비 주가(PER)" },
@@ -116,6 +116,10 @@ test("종목 상세는 주가, 개인화 안내, 판단 근거 탭을 이어서 
     await group.getByText("계산 근거", { exact: true }).click();
     await expect(report).toBeVisible();
     await expect(group.getByText("가상 보고서", { exact: false })).toHaveCount(values.length);
+    if (title === "수익성") {
+      await expect(group.getByText(/코스피 중간값 4\.4%/)).toHaveCount(0);
+      await expect(group.getByText(/전체 순이익 ÷ 평균 자본총계/)).toBeVisible();
+    }
     if (title === "가치") await expect(group.getByText(/PER\/PBR 주가 2026\.09\.21 종가 기준/)).toBeVisible();
   }
   await expect(company.getByRole("heading", { name: "최근 공시" })).toBeVisible();

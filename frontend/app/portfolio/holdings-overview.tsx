@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import PortfolioConcentration from "../components/portfolio-concentration";
 import PortfolioHeatmap from "../components/portfolio-heatmap";
-import type { HoldingQuotes } from "./holding-quotes";
+import type { HoldingQuoteResult } from "./holding-quotes";
 import { chartProvenance } from "@/lib/chart-detail";
 import { costBasis, type HoldingsIssue } from "@/lib/holdings-rules";
 import { stockDetails } from "@/lib/mock-data";
@@ -48,9 +48,10 @@ async function loadStockMetadata(codes: string[]): Promise<Map<string, StockMeta
   }));
 }
 
-export default function HoldingsOverview({ holdings, quotes, issue }: {
+export default function HoldingsOverview({ holdings, quoteResult, onRetryQuotes, issue }: {
   holdings: SavedHolding[];
-  quotes: HoldingQuotes | null;
+  quoteResult: HoldingQuoteResult | null;
+  onRetryQuotes: () => void;
   issue: HoldingsIssue | null;
 }) {
   const publicData = isSupabaseConfigured();
@@ -73,7 +74,11 @@ export default function HoldingsOverview({ holdings, quotes, issue }: {
 
   const source = publicData ? "게시된 KRX 수정종가, 종목 마스터" : `${PRICE_PROVENANCE.source}, 데모 종목 정보`;
   if (issue) return <PortfolioConcentration summary={{ kind: "invalid-holdings", issue }} source={source} />;
+  if (publicData && quoteResult?.kind === "failed") {
+    return <PortfolioConcentration summary={{ kind: "quote-error", retry: onRetryQuotes }} source={source} />;
+  }
 
+  const quotes = quoteResult?.kind === "ready" ? quoteResult.quotes : null;
   const summaryHoldings: ConcentrationHolding[] = [];
   const tiles: PortfolioHolding[] = [];
   for (const holding of holdings) {

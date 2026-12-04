@@ -1,10 +1,12 @@
 import type { HoldingsIssue } from "@/lib/holdings-rules";
 import { formatWeight, PORTFOLIO_CONCENTRATION_ID, TOP_HOLDING_COUNT, type ConcentrationSummary } from "@/lib/portfolio-concentration";
-import MarketDetail from "./market-detail";
 import { Stat, StatRow } from "./stat";
 import TermLabel from "./term-tip";
 
-type SummaryState = ConcentrationSummary | { kind: "loading" } | { kind: "invalid-holdings"; issue: HoldingsIssue };
+type SummaryState = ConcentrationSummary
+  | { kind: "loading" }
+  | { kind: "quote-error"; retry: () => void }
+  | { kind: "invalid-holdings"; issue: HoldingsIssue };
 
 const MARKET_LABELS = { KOSPI: "코스피", KOSDAQ: "코스닥", unknown: "시장 확인 불가" } as const;
 const VOLATILITY_LABELS = {
@@ -45,6 +47,11 @@ export default function PortfolioConcentration({ summary, source }: { summary: S
       </h2>
       {summary.kind === "loading" ? (
         <p role="status" className="m-0 text-sm text-body">보유 종목 정보를 불러오는 중이에요.</p>
+      ) : summary.kind === "quote-error" ? (
+        <div className="flex flex-col items-start gap-2">
+          <p role="alert" className="m-0 text-sm text-danger">시세를 불러오지 못했어요.</p>
+          <button type="button" className="btn-secondary" onClick={summary.retry}>시세 다시 불러오기</button>
+        </div>
       ) : summary.kind === "invalid-holdings" ? (
         <p className="m-0 text-sm text-body">
           {summary.issue === "duplicate-code"
@@ -64,18 +71,7 @@ export default function PortfolioConcentration({ summary, source }: { summary: S
                 <Stat label={`상위 ${TOP_HOLDING_COUNT}종목 합`} value={formatWeight(summary.topWeight)} />
               )}
               <Stat
-                label={
-                  <span className="inline-flex items-center">
-                    실질 종목 수
-                    <MarketDetail
-                      title="실질 종목 수 설명"
-                      className="-my-3 inline-flex"
-                      label={<><span aria-hidden className="px-1">ⓘ</span><span className="sr-only">실질 종목 수 설명 보기</span></>}
-                    >
-                      <p className="m-0">지금과 같은 정도로 돈이 나뉘도록 종목마다 같은 금액을 넣는다면 몇 종목인지 보여 줘요. 한두 종목의 비중이 클수록 이 숫자는 줄어요.</p>
-                    </MarketDetail>
-                  </span>
-                }
+                label={<TermLabel term="effective_holdings" />}
                 value={`${summary.effectiveCount.toLocaleString("ko-KR", { maximumFractionDigits: 1 })}종목`}
               />
             </StatRow>

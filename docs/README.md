@@ -38,10 +38,12 @@
 |---|---|
 | [chart-data-contract.md](chart-data-contract.md) | 화면이 차트 서빙 결과에서 실제로 읽는 테이블, 뷰, payload |
 | [data-inventory.md](data-inventory.md) | 화면 수치의 출처와 실데이터 여부(2026-09-24 기준, 갱신 필요) |
+| [research/w6-sector-source.md](research/w6-sector-source.md) | 업종 분류 원천, 이용 조건, 저장 계약 제안 |
 | [../backend/analysis/chart/serving/README.md](../backend/analysis/chart/serving/README.md) | H5, H20 serving 구조, 공개 계약, 검증 상태 |
 | [../backend/analysis/chart/serving/OPERATIONS.md](../backend/analysis/chart/serving/OPERATIONS.md) | H5, H20 실행과 DB 발행 절차 |
 | [../backend/analysis/chart/experiments/backtest/EXECUTION_SPEC.md](../backend/analysis/chart/experiments/backtest/EXECUTION_SPEC.md) | 백테스트 체결 순서, 장벽 기준, 비용, 회귀 방지 테스트 |
 | [../backend/analysis/text/VALUE_PIPELINE_VALIDATION.md](../backend/analysis/text/VALUE_PIPELINE_VALIDATION.md) | 가치투자 파이프라인 출력 검증 절차 |
+| [research/w6-financial-metrics.md](research/w6-financial-metrics.md) | 재무 지표 3개의 계산 원천, 저장 계약, OpenDART 호출 예산 제안 |
 
 ## 화면과 브랜드
 
@@ -68,6 +70,7 @@
 | [research/usability-test-plan.md](research/usability-test-plan.md) | 사용성 평가 계획 |
 | [research/persona-walkthrough-2026-10.md](research/persona-walkthrough-2026-10.md) | 페르소나 시나리오 점검 |
 | [research/source-display.md](research/source-display.md) | 기준 시점과 출처 표시 조사 |
+| [research/w6-macro-indicators.md](research/w6-macro-indicators.md) | ECOS 거시 지표 5개의 공표 시차와 시장 바 환율 계약 제안 |
 | [research/benchmark-kimsabu.md](research/benchmark-kimsabu.md) | 김사부 투자비서와 비교(형태, 예측, 매매, 안내, 데이터 원칙), 가져올 점 2가지 |
 | [research/beginner-tips-sources.md](research/beginner-tips-sources.md) | "알고 계셨나요" 팁 42개의 선정 기준, 레퍼런스, 원문 대조 결과 |
 | [research/oss-scan.md](research/oss-scan.md) | 오픈소스와 무료 공급원 조사, 채택 결정 |
