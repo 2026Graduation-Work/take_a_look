@@ -63,6 +63,11 @@ export function FinancialPanel({ financial, marketAsOf, readingMetricKey }: { fi
                 {FINANCIAL_MEDIANS.basis} {FINANCIAL_MEDIANS.companies}개사의 {FINANCIAL_MEDIANS.fiscal_year}년 사업보고서에서 지표별로 계산할 수 있는 값을 모아 중간값을 구했어요.
                 {id === "valuation" && ` 시가총액은 ${FINANCIAL_MEDIANS.as_of.replaceAll("-", ".")} 기준이에요.`}
               </p>
+              {metrics.some(({ key, value }) => key === "roe" && value !== null) && (
+                <p className="m-0 mt-2 text-2xs text-muted">
+                  코스피 중간값에 쓰는 자기자본 수익률은 전체 순이익 ÷ 평균 자본총계예요. 종목 값은 지배주주 기준이나 기말 자본을 쓸 수 있어 중간값 비교를 생략했어요.
+                </p>
+              )}
             </details>
           </section>
         ))}

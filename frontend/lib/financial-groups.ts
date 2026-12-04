@@ -33,7 +33,7 @@ export function financialMetricDisplay({ key, value, unit }: FinancialMetric): {
 
   let shownValue = oneDecimal(value);
   const median = MEDIANS[key]?.median;
-  if (median === undefined) return { value: `${shownValue}${unit}`, comparison: null };
+  if (key === "roe" || median === undefined) return { value: `${shownValue}${unit}`, comparison: null };
   if (key === "debt_ratio" && value < NO_CHANGE) {
     return {
       value: `${shownValue}${unit}`,
@@ -71,17 +71,15 @@ export function financialConclusion(groupId: FinancialGroupId, metrics: readonly
   switch (groupId) {
     case "profitability": {
       const margin = metric("operating_margin")?.value;
-      if (margin != null) return compareDisplayed(margin, NO_CHANGE, {
-        below: "본업의 이익률이 0%보다 낮아요.",
-        equal: "표시한 영업이익률은 0%예요.",
-        above: "본업의 이익률이 0%보다 높아요.",
-      });
+      if (margin != null) {
+        const amount = oneDecimal(Math.abs(margin));
+        if (amount === oneDecimal(NO_CHANGE)) return "표시한 영업이익률은 0%예요.";
+        return margin < NO_CHANGE
+          ? `매출 100원당 본업에서 약 ${amount}원의 손실이 났어요.`
+          : `매출 100원당 본업에서 약 ${amount}원의 이익을 남겼어요.`;
+      }
       const roe = metric("roe")?.value;
-      if (roe != null) return compareDisplayed(roe, NO_CHANGE, {
-        below: "자기자본 수익률이 0%보다 낮아요.",
-        equal: "표시한 자기자본 수익률은 0%예요.",
-        above: "자기자본 수익률이 0%보다 높아요.",
-      });
+      if (roe != null) return "영업이익률 자료가 없어 자기자본 수익률만 확인할 수 있어요.";
       return "영업이익률과 자기자본 수익률을 확인할 수 없어요.";
     }
     case "stability": {
