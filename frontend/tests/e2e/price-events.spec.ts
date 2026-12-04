@@ -508,9 +508,10 @@ test("a missing trading day keeps both ordinary charts and never creates an even
 test("the chart's first load and failure continue to use the chart retry", async ({ page }) => {
   const waiting = deferred();
   const release = deferred();
-  let attempt = 0;
+  // 다시 시도 전의 차트 요청은 모두 막는다. 개발 서버는 효과를 두 번 실행해 첫 요청이 두 번 나간다
+  let retried = false;
   const db = await mockContext(page, async (route, url, fixture) => {
-    if (isChart(url) && ++attempt === 1) {
+    if (isChart(url) && !retried) {
       waiting.resolve();
       await release.promise;
       return route.fulfill({ status: 400, json: { message: "hidden chart error" } });
@@ -525,6 +526,7 @@ test("the chart's first load and failure continue to use the chart retry", async
   const alert = page.getByRole("alert").filter({ hasText: "차트를 불러오지 못했어요" });
   await expect(alert).toBeVisible();
   expect(db.counts()).toEqual({ market: 0, disclosures: 0 });
+  retried = true;
   await alert.getByRole("button", { name: "다시 시도" }).click();
   await openEvent(page);
   await expect(disclosures(page)).toContainText("삼성전자 가상 공시 1");
