@@ -12,18 +12,22 @@ export default function MarketDetail({
   title = "시장 흔들림 설명",
   className = "flex-none lg:ml-auto",
   hover = false,
+  openState,
 }: {
   label: ReactNode;
   children: ReactNode;
   title?: string;
   className?: string;
   hover?: boolean;
+  openState?: { open: boolean; onOpenChange: (open: boolean) => void };
 }) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = openState?.open ?? localOpen;
+  const setOpen = openState?.onOpenChange ?? setLocalOpen;
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const openedByHover = useRef(false);
   const cancelClose = () => {
@@ -75,7 +79,7 @@ export default function MarketDetail({
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("keydown", escape);
     };
-  }, [open]);
+  }, [open, setOpen]);
 
   return (
     <div ref={root} className={className} onPointerEnter={enter} onPointerLeave={leave}>
@@ -88,7 +92,8 @@ export default function MarketDetail({
           cancelClose();
           const keepOpen = hover && openedByHover.current;
           openedByHover.current = false;
-          setOpen(current => keepOpen || !current);
+          if (openState) setOpen(keepOpen || !open);
+          else setLocalOpen(current => keepOpen || !current);
         }}
         className="flex min-h-11 items-center whitespace-nowrap text-xs text-body"
       >

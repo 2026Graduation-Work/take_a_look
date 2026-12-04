@@ -34,6 +34,14 @@ export const MARKET_SNAPSHOT: MarketStatus = {
   volatilityScore: Math.round(snapshot.market.volatility.percentile * 100),
   volumeScore: Math.round(snapshot.market.volume.percentile * 100),
   indexQuotes: snapshot.market.indexQuotes as MarketIndexQuote[],
+  usdKrw: {
+    symbol: "USD/KRW",
+    value: 1385.2,
+    unit: "KRW_PER_USD",
+    asOf: "2025-12-29",
+    source: "ecos",
+    series: "731Y001/0000001",
+  },
 };
 
 export function snapshotPrice(

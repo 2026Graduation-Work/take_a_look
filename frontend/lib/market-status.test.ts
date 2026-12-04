@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { showLocalAsOf, staleLabel } from "./market-status.ts";
+import { marketFxDisplay, showLocalAsOf, staleLabel } from "./market-status.ts";
+import { MARKET_SNAPSHOT } from "./providers/demo-snapshot.ts";
 
 const at = (kst: string) => Date.parse(`${kst}+09:00`);
 
@@ -44,4 +45,16 @@ test("시장 바와 같은 최신 기준일만 생략하고 다른 시점과 갱
   assert.equal(showLocalAsOf("2026-10-20", "", now), true);
   assert.equal(showLocalAsOf(undefined, "2026-10-20", now), false);
   assert.equal(showLocalAsOf("", "2026-10-20", now), false);
+});
+
+test("환율이 누락된 날은 금액과 기준 정보 없이 자료 없음으로 표시한다", () => {
+  assert.deepEqual(marketFxDisplay(undefined), { value: "자료 없음", detail: null });
+});
+
+test("지수와 기준일이 다른 환율은 원 단위 값과 자기 기준일, 출처를 표시한다", () => {
+  assert.notEqual(MARKET_SNAPSHOT.usdKrw?.asOf, MARKET_SNAPSHOT.date);
+  assert.deepEqual(marketFxDisplay(MARKET_SNAPSHOT.usdKrw), {
+    value: "1,385.2원",
+    detail: { date: "2025.12.29", source: "한국은행 ECOS 매매기준율" },
+  });
 });
