@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { useStockSearch } from "./use-stock-search";
 
+// 국내 ETF 운용사 상표로 시작하거나 ETF, ETN이 들어간 검색어. 결과가 없을 때 안내 문구만 바꾼다(#552)
+const FUND_QUERY = /^(kodex|tiger|ace|sol|rise|kbstar|hanaro|arirang|plus|kosef|kiwoom|timefolio|koact|1q)(?![a-z])|etf|etn/;
+
 export default function StockSearch({ query, onQueryChange }: { query: string; onQueryChange: (value: string) => void }) {
   const { matches, loaded } = useStockSearch(query);
   const [open, setOpen] = useState(false);
@@ -46,7 +49,7 @@ export default function StockSearch({ query, onQueryChange }: { query: string; o
       )}
       {open && keyword && loaded && matches.length === 0 && (
         <p role="status" className="glass absolute inset-x-0 top-12 z-50 m-0 rounded-md bg-white/90 px-4 py-3 text-sm text-body">
-          찾는 종목이 없어요. 현재는 코스피 종목만 제공해요.
+          {FUND_QUERY.test(keyword) ? "ETF, ETN은 아직 다루지 않아요." : "찾는 종목이 없어요."} 현재는 코스피 종목만 제공해요.
         </p>
       )}
     </div>

@@ -58,5 +58,15 @@ for (const mode of ["데모", "로그인"]) {
     await search.fill("없는종목");
     await expect(detailLink).toHaveCount(0);
     await expect(page.getByText("종목명이나 코드를 확인하고 다시 검색해 주세요.")).toBeVisible();
+
+    // ETF, ETN 이름이면 빈 결과 안내만 바뀌고, 검색어를 바꾸면 이전 안내가 남지 않는다(#552)
+    const empty = page.getByRole("status").filter({ hasText: "현재는 코스피 종목만 제공해요." });
+    await search.fill("kodex 200");
+    await expect(empty).toHaveText("ETF, ETN은 아직 다루지 않아요. 현재는 코스피 종목만 제공해요.");
+    await search.fill("없는종목");
+    await expect(empty).toHaveText("찾는 종목이 없어요. 현재는 코스피 종목만 제공해요.");
+    await search.fill("005930");
+    await expect(empty).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "삼성전자 005930", exact: true })).toBeVisible();
   });
 }
