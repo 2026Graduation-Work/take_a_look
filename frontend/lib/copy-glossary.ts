@@ -52,7 +52,7 @@ export interface TermInfo {
 }
 export const TERM_INFO = {
   per: { label: "이익 대비 주가(PER)", tip: true,
-    define: "주가가 회사 1년 이익의 몇 배인지예요.",
+    define: "주식 한 주의 가격이 회사가 1년 동안 한 주당 벌어들인 이익의 몇 배인지 보여 줘요.",
     read: "업종마다 보통 수준이 달라, 코스피 전체와 견준 값은 대략적인 위치로만 봐요." },
   pbr: { label: "순자산 대비 주가(PBR)", tip: true,
     define: "주가가 회사가 가진 순자산(자산에서 빚을 뺀 것)의 몇 배인지예요.",
