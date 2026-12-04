@@ -3,18 +3,11 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import Link from "next/link";
 import DisclaimerFooter from "./disclaimer-footer";
-import {
-  Checkpoints,
-  ContributionPanel,
-  contributionTargetWord,
-  DisclosureList,
-  FinancialPanel,
-  FINANCIAL_GROUPS,
-  NewsSentimentPanel,
-  PricePsychology,
-  SourceList,
-  SupplyPanel,
-} from "./insight-cards";
+import { Checkpoints, SourceList } from "./insight-cards";
+import { DisclosureList, FinancialPanel, FINANCIAL_GROUPS } from "./insight-company";
+import { ContributionPanel, contributionTargetWord, PricePsychology } from "./insight-model";
+import { NewsSentimentPanel } from "./insight-news";
+import { SupplyPanel } from "./insight-supply";
 import StockMarks from "./stock-marks";
 import Segmented from "./segmented";
 import MarketDetail from "./market-detail";
