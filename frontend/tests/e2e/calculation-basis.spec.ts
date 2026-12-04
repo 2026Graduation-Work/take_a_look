@@ -80,6 +80,8 @@ test("종목 상세는 주가, 개인화 안내, 판단 근거 탭을 이어서 
   await expect(price.getByText("최근 종가", { exact: true })).toBeVisible();
   async function expectWideTab(panel: Locator) {
     await expect(checkpoint).toBeVisible();
+    // 탭 전환의 밀림 애니메이션(200ms)이 끝난 뒤에 잰다
+    await panel.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     const content = (await panel.getByRole("region").first().boundingBox())!;
     expect(content.x).toBe(chartContent.x);
     expect(content.width).toBe(chartContent.width);

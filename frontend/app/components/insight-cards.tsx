@@ -173,7 +173,12 @@ export function NewsSentimentPanel({
   sentimentView?: MarketSentimentView | null;
 }) {
   const { sentiment } = insights;
-  const [selectedSentimentPeriod, setSelectedSentimentPeriod] = useState<SentimentPeriod>("day");
+  const [selectedSentimentPeriod, setSentimentPeriod] = useState<SentimentPeriod>("day");
+  const [sentimentSwapped, setSentimentSwapped] = useState(false);
+  const setSelectedSentimentPeriod = (period: SentimentPeriod) => {
+    setSentimentPeriod(period);
+    setSentimentSwapped(true);
+  };
   const sentimentTimelineRef = useRef<HTMLDivElement | null>(null);
   const [tooltipHost, setTooltipHost] = useState<HTMLDivElement | null>(null);
   const sentimentTabRefs = useRef<Record<SentimentPeriod, HTMLButtonElement | null>>({
@@ -265,7 +270,7 @@ export function NewsSentimentPanel({
               aria-label="감성 시점 탐색"
               tabIndex={0}
             >
-              <div style={{ width: `max(100%, ${chartPoints * SENTIMENT_POINT_PX}px)` }}>
+              <div key={selectedSentimentPeriod} className={sentimentSwapped ? "swap-in" : undefined} style={{ width: `max(100%, ${chartPoints * SENTIMENT_POINT_PX}px)` }}>
                 <SentimentChart
                   key={selectedSentimentPeriod}
                   days={chartDays}
