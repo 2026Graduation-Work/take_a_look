@@ -158,9 +158,12 @@ test("모델 신호가 없어도 게시된 종가와 날짜를 보유 비중에 
   await expect(concentration(page)).toContainText(/실질 종목 수.*1\.9종목/);
   await expect(concentration(page)).toContainText("종가 기준일 2026.11.27~2026.11.30");
   await expect(concentration(page).getByText(/종목은 계산에서 뺐어요/)).toHaveCount(0);
-  const tiles = page.getByRole("list", { name: "보유 종목별 오늘 모델 신호" }).getByRole("listitem");
+  const map = page.getByRole("region", { name: "신호 지도 (신호가 있는 종목만)" });
+  await expect(map.getByRole("heading", { name: "신호 지도 (신호가 있는 종목만)" })).toBeVisible();
+  await expect(map.getByText("평가금액 (신호가 있는 종목 중 비중)")).toBeVisible();
+  const tiles = map.getByRole("list", { name: "보유 종목별 오늘 모델 신호" }).getByRole("link");
   await expect(tiles).toHaveCount(1);
-  await expect(tiles.first()).toHaveAccessibleName(/삼성전자/);
+  await expect(tiles.first()).toHaveAccessibleName(/삼성전자.*\(100%\)/);
 });
 
 test("시세 조회 실패를 알리고 다시 불러왔을 때 빈 응답과 유효한 종가를 구분한다", async ({ page }) => {

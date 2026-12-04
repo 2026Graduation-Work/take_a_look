@@ -69,7 +69,7 @@ test("M02: a one-week dashboard signal opens the same model, band and feature ba
   await charts(page);
   await page.goto("/");
   await page.getByRole("tab", { name: "1주", exact: true }).click();
-  const tile = page.getByRole("listitem", { name: /^삼성전자,.*앞으로 1주 하락 신호$/ });
+  const tile = page.getByRole("link", { name: /^삼성전자 .*앞으로 1주 하락 신호$/ });
   await expect(tile).toBeVisible();
   await tile.click();
   await page.getByRole("tab", { name: "모델이 본 이유", exact: true }).click();
@@ -130,7 +130,7 @@ test("M04: pending public portfolio reads never show fixture signals or invented
     await expect(page.getByRole("list", { name: "보유 종목별 오늘 모델 신호" })).toHaveCount(0);
     await expect(page.getByLabel("보유 종목 신호 불러오는 중", { exact: true })).toBeVisible();
   } finally { release(); }
-  await expect(page.getByRole("listitem", { name: /^삼성전자,.*평가금액 330만원.*앞으로 4주 상승 신호$/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^삼성전자 330만원.*평가금액 기준.*앞으로 4주 상승 신호$/ })).toBeVisible();
 });
 
 test("M04: switching horizon hides the previous period until its own read completes", async ({ page }) => {
@@ -139,12 +139,12 @@ test("M04: switching horizon hides the previous period until its own read comple
   const pending = new Promise<void>(resolve => { release = resolve; });
   await charts(page, horizon => horizon === 5 ? pending : Promise.resolve());
   await page.goto("/");
-  await expect(page.getByRole("listitem", { name: /^삼성전자,.*앞으로 4주 상승 신호$/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^삼성전자 .*앞으로 4주 상승 신호$/ })).toBeVisible();
   await page.getByRole("tab", { name: "1주", exact: true }).click();
   try {
     await expect(page.getByRole("list", { name: "보유 종목별 오늘 모델 신호" })).toHaveCount(0);
   } finally { release(); }
-  await expect(page.getByRole("listitem", { name: /^삼성전자,.*앞으로 1주 하락 신호$/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^삼성전자 .*앞으로 1주 하락 신호$/ })).toBeVisible();
 });
 
 test("M06: clicked sentiment tooltip stays within the visible scrolled chart and closes with Escape", async ({ page }) => {
@@ -194,7 +194,7 @@ test("M04: failed public reads show retry and recover without fixture signals", 
   await expect(page.getByRole("list", { name: "보유 종목별 오늘 모델 신호" })).toHaveCount(0);
   failing = false;
   await page.getByRole("button", { name: "다시 시도", exact: true }).click();
-  await expect(page.getByRole("listitem", { name: /^삼성전자,.*평가금액 330만원.*앞으로 4주 상승 신호$/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^삼성전자 330만원.*평가금액 기준.*앞으로 4주 상승 신호$/ })).toBeVisible();
 });
 
 test("M01: pending selection is cancelled when the query changes", async ({ page }) => {
@@ -227,7 +227,7 @@ test("M02: horizon still changes when storage is readable but writes fail", asyn
   await page.goto("/");
   await page.getByRole("tab", { name: "1주", exact: true }).click();
   await expect(page.getByRole("tab", { name: "1주", exact: true })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("listitem", { name: /^삼성전자,.*앞으로 1주 하락 신호$/ }).click();
+  await page.getByRole("link", { name: /^삼성전자 .*앞으로 1주 하락 신호$/ }).click();
   await page.getByRole("tab", { name: "모델이 본 이유", exact: true }).click();
   await expect(page.getByRole("heading", { name: "모델 신호 하락" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "1주", selected: true })).toBeVisible();
