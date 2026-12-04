@@ -74,7 +74,20 @@ async function openDemoWithHoldings(page: Page, holdings: SavedHolding[], styleA
 
 test("F1 로그인: 5종목의 평가금액 비중, 실질 종목 수, 시장·가격 흔들림 분포를 보여 준다", async ({ page }) => {
   const { tables } = await mockSupabaseAuth(page, { profile: PROFILE });
-  await mockMarketData(page, () => STOCKS.map(({ code }) => code));
+  await mockMarketData(page, () => STOCKS.map(({ code }) => code), STOCKS[1].code);
+  await page.route("**/rest/v1/ips_profiles?*", (route) => {
+    const columns = new URL(route.request().url()).searchParams.get("select")?.split(",");
+    if (!columns?.includes("surveyed_at")) return route.fallback();
+    return route.fulfill({
+      json: [{
+        user_id: "app-user-1",
+        surveyed_at: `${AS_OF}T00:00:00Z`,
+        profile_type: PROFILE.investor_profile.profile_type,
+        max_risk_tier: 4,
+        style_axes: PROFILE.style_axes,
+      }],
+    });
+  });
   [40, 24, 16, 12, 8].forEach((quantity, index) => {
     const { code, name } = STOCKS[index];
     tables.portfolio_holdings.set(code, {
@@ -91,19 +104,19 @@ test("F1 로그인: 5종목의 평가금액 비중, 실질 종목 수, 시장·�
   for (const box of await page.getByRole("checkbox").all()) await box.check();
   await page.getByRole("button", { name: "가입하고 시작" }).click();
   await expect(page).toHaveURL("/");
-  await page.locator("summary[aria-label$='계정 메뉴']").click();
-  await page.getByRole("link", { name: "보유 종목", exact: true }).click();
-  await expect(page).toHaveURL("/portfolio");
+  await page.getByRole("link", { name: "상위 2종목 비중 64%", exact: true }).click();
+  await expect(page).toHaveURL("/portfolio#portfolio-concentration");
+  await expect(concentration(page).getByRole("heading", { name: TITLE })).toBeInViewport();
 
   const map = page.getByRole("list", { name: "보유 종목별 오늘 모델 신호" });
-  await expect(map.getByRole("listitem")).toHaveCount(5);
+  await expect(map.getByRole("listitem")).toHaveCount(4);
   await expect.poll(async () => (await map.boundingBox())!.y).toBeLessThan((await concentration(page).boundingBox())!.y);
   await expect(weights(page)).toHaveText([/삼성전자.*40%/, /에코프로비엠.*24%/, /셀트리온.*16%/, /에코프로.*12%/, /현대차.*8%/]);
   await expect(concentration(page)).toContainText(/상위 2종목 합\s*64%/);
   await expect(concentration(page)).toContainText(/실질 종목 수.*3\.8종목/);
   await expect(concentration(page)).toContainText(/코스피\s*64%.*코스닥\s*36%/);
   await expect(concentration(page)).toContainText(/25% 미만\s*48%.*25% 이상 60% 미만\s*36%.*60% 이상\s*16%/);
-  await expect(concentration(page)).toContainText("종가 기준일 2026.11.30");
+  await expect(concentration(page)).toContainText("종가 기준일 2026.11.27~2026.11.30");
   await expect(concentration(page)).toContainText("게시된 KRX 수정종가, 종목 마스터");
   await expect(concentration(page)).toContainText(/설문에서는 .*지금은 상위 2종목이 64%예요/);
 
@@ -112,6 +125,33 @@ test("F1 로그인: 5종목의 평가금액 비중, 실질 종목 수, 시장·�
   await expect(definition).toContainText("종목마다 같은 금액");
   await page.keyboard.press("Escape");
   await expect(definition).toHaveCount(0);
+});
+
+test("390px 데모: 대시보드의 돌아보기·보유 비중과 종목 헤더의 판단 기록을 연다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockMarketData(page, () => STOCKS.slice(0, 3).map(({ code }) => code));
+  await openDemoWithHoldings(page, sampleHoldings([5, 3, 2, 19]));
+  await page.goto("/");
+
+  const summaryLink = page.getByRole("link", { name: "종가를 확인한 종목 중 상위 2종목 비중 80%", exact: true });
+  await expect(summaryLink).toHaveCount(1);
+  await summaryLink.click();
+  await expect(page).toHaveURL("/portfolio#portfolio-concentration");
+  await expect(concentration(page).getByRole("heading", { name: TITLE })).toBeInViewport();
+  await expect(concentration(page)).toContainText("종가가 없는 1종목은 계산에서 뺐어요.");
+
+  await page.goto("/");
+  const reviewLink = page.getByRole("link", { name: "돌아보기", exact: true });
+  await expect(reviewLink).toHaveCount(1);
+  await reviewLink.click();
+  await expect(page).toHaveURL("/review");
+  await expect(page.getByRole("heading", { name: "내 판단 기록" })).toBeVisible();
+
+  await page.goto("/stocks/005930");
+  await page.getByRole("region", { name: "삼성전자", exact: true }).getByRole("link", { name: "판단 기록", exact: true }).click();
+  await expect(page).toHaveURL("/review?stock=005930");
+  await expect(page.getByRole("heading", { name: "삼성전자 판단 기록", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "투자 전에 기대한 점", exact: true })).toBeVisible();
 });
 
 test("F2·F4 데모: 보유 한 종목의 실질 종목 수는 1이고 예전 설문 없이도 비중을 읽는다", async ({ page }) => {

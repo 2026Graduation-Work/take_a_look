@@ -4,6 +4,7 @@ import { AUTH_UPDATED_EVENT } from "@/lib/auth";
 import { STOCK_NAMES } from "@/lib/mock-data";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
 import { readDemoStockNote } from "@/lib/stock-marks";
+import { getSupabaseClient } from "@/lib/supabase";
 import {
   CHECKLIST_VERSION,
   DecisionError,
@@ -145,13 +146,21 @@ export function demoDetail(generation: string, id: string) {
   });
 }
 
-export function demoStock(code: string): StockContext {
-  const name = STOCK_NAMES[code];
-  if (!name) throw new DecisionError("stock_not_found");
+export async function demoStock(code: string): Promise<StockContext> {
+  let name = STOCK_NAMES[code];
+  if (!name) {
+    const client = getSupabaseClient();
+    if (!client) throw new DecisionError("stock_not_found");
+    const { data, error } = await client.from("stocks").select("code,name").eq("code", code).eq("is_active", true).maybeSingle();
+    if (error) throw new DecisionError("query_failed");
+    if (!data) throw new DecisionError("stock_not_found");
+    if (data.code !== code || typeof data.name !== "string" || !data.name.trim()) throw new DecisionError("invalid_response");
+    name = data.name;
+  }
   return { stock: { code, name }, legacy: readDemoStockNote(code), price: NO_DEMO_PRICE };
 }
 
-export function createDemoDecision(generation: string, id: string, input: CreateInput) {
+export function createDemoDecision(generation: string, id: string, input: CreateInput, stockName: string) {
   return withDemo(generation, "readwrite", (state, save) => {
     if (state.deleted.includes(id)) throw new DecisionError("record_deleted");
     const command = JSON.stringify(input);
@@ -161,8 +170,8 @@ export function createDemoDecision(generation: string, id: string, input: Create
       return;
     }
 
-    const { stock, legacy } = demoStock(input.stock_code);
     const source = input.legacy_source;
+    const legacy = source ? readDemoStockNote(input.stock_code) : null;
     const expectation = source ? legacy?.text : input.expectation;
     if (expectation === undefined) throw new DecisionError("legacy_source_missing");
     if (source && legacy?.updatedAt !== source.expected_updated_at) throw new DecisionError("legacy_source_changed");
@@ -175,8 +184,8 @@ export function createDemoDecision(generation: string, id: string, input: Create
       record: {
         id,
         recorded_at: new Date().toISOString(),
-        stock_code: stock.code,
-        stock_name: stock.name,
+        stock_code: input.stock_code,
+        stock_name: stockName,
         schema_version: 1,
         checklist_version: CHECKLIST_VERSION,
         expectation,

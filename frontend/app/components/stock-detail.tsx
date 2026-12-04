@@ -353,6 +353,9 @@ export default function StockDetailView({
               <div className="flex flex-wrap items-center gap-x-1">
                 <h1 id="stock-name" className="m-0 break-words text-3xl font-semibold">{detail.name}</h1>
                 <StockMarks key={detail.code} code={detail.code} name={detail.name} />
+                <Link href={`/review?stock=${detail.code}`} className="btn-secondary">
+                  판단 기록
+                </Link>
               </div>
             </div>
             <div className="flex flex-col items-start gap-1">

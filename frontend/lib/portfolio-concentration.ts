@@ -1,10 +1,18 @@
 import { stageIndex } from "./profiling/axis-scale.ts";
+import { holdingValue } from "./portfolio-value.ts";
 
 export const TOP_HOLDING_COUNT = 2;
+export const PORTFOLIO_CONCENTRATION_ID = "portfolio-concentration";
 
 export type HoldingClose =
   | { kind: "missing" }
   | { kind: "available"; value: number; asOf: string | null };
+
+export function holdingClose(quantity: number, close: number | undefined, asOf: string | null): HoldingClose {
+  return close !== undefined && holdingValue({ quantity, avgBuyPrice: close }) !== null
+    ? { kind: "available", value: close, asOf }
+    : { kind: "missing" };
+}
 
 type Market = "KOSPI" | "KOSDAQ";
 type VolatilityBand = "below25" | "from25To60" | "atLeast60" | "unknown";

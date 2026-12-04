@@ -193,8 +193,8 @@ async function rpc(identity: Extract<Identity, { mode: "supabase" }>, name: stri
   return expected;
 }
 
-export async function saveDecision(identity: Identity, id: string, input: CreateInput) {
-  if (identity.mode === "demo") return createDemoDecision(identity.generation, id, input);
+export async function saveDecision(identity: Identity, id: string, input: CreateInput, stockName: string) {
+  if (identity.mode === "demo") return createDemoDecision(identity.generation, id, input, stockName);
   await rpc(identity, "create_decision_record", { p_id: id, p_input: input }, "saved");
 }
 

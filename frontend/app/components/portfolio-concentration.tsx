@@ -1,9 +1,9 @@
-import { formatWeight, TOP_HOLDING_COUNT, type ConcentrationSummary } from "@/lib/portfolio-concentration";
+import type { HoldingsIssue } from "@/lib/holdings-rules";
+import { formatWeight, PORTFOLIO_CONCENTRATION_ID, TOP_HOLDING_COUNT, type ConcentrationSummary } from "@/lib/portfolio-concentration";
 import MarketDetail from "./market-detail";
 import { Stat, StatRow } from "./stat";
 import TermLabel from "./term-tip";
 
-export type HoldingsIssue = "invalid-quantity" | "duplicate-code";
 type SummaryState = ConcentrationSummary | { kind: "loading" } | { kind: "invalid-holdings"; issue: HoldingsIssue };
 
 const MARKET_LABELS = { KOSPI: "코스피", KOSDAQ: "코스닥", unknown: "시장 확인 불가" } as const;
@@ -31,11 +31,15 @@ function closeDate(asOf: Extract<ConcentrationSummary, { kind: "available" }>["a
   return `종가 기준일 ${from === to ? from : `${from}~${to}`}`;
 }
 
+function scrollToLinkedSection(section: HTMLElement | null) {
+  if (section && window.location.hash === `#${PORTFOLIO_CONCENTRATION_ID}`) section.scrollIntoView();
+}
+
 export default function PortfolioConcentration({ summary, source }: { summary: SummaryState; source: string }) {
   if (summary.kind === "empty") return null;
 
   return (
-    <section aria-labelledby="portfolio-concentration-heading" className="surface flex flex-col gap-6 p-6">
+    <section id={PORTFOLIO_CONCENTRATION_ID} ref={scrollToLinkedSection} aria-labelledby="portfolio-concentration-heading" className="surface flex scroll-mt-32 flex-col gap-6 p-6 sm:scroll-mt-20">
       <h2 id="portfolio-concentration-heading" className="m-0 text-xl font-semibold text-ink">
         내 보유, 어디에 몰려 있나요
       </h2>

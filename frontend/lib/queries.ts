@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadLatestCloses } from "./latest-closes.ts";
-import { costBasis } from "./holdings-rules.ts";
+import { costBasis, type HoldingPosition } from "./holdings-rules.ts";
 import {
   avoidanceNotice,
   holdingAlerts,
@@ -54,6 +54,7 @@ export interface DashboardData {
   stocks: RecommendedStock[];
   holdingAlerts: RecommendedStock[];
   holdings: PortfolioHolding[];
+  holdingPositions: HoldingPosition[];
   profile: InvestorProfileSummary;
   maxRiskTier: number;
   avoidedLabels: string[];
@@ -102,6 +103,7 @@ export function getDashboardData(): DashboardData {
     stocks: recommendedStocks,
     holdingAlerts,
     holdings: portfolioHoldings,
+    holdingPositions: portfolioHoldings.map(({ code, quantity }) => ({ code, quantity })),
     profile: investorProfile,
     maxRiskTier: 4,
     avoidedLabels: avoidanceNotice.avoidedLabels,
@@ -141,6 +143,7 @@ export async function getAuthenticatedDashboardData(): Promise<DashboardData> {
     stocks,
     holdingAlerts: currentHoldingAlerts,
     holdings,
+    holdingPositions: holdingRows.map(({ stock_code, quantity }) => ({ code: stock_code, quantity: Number(quantity) })),
     profile: profileContext.result.profile,
     maxRiskTier: profileContext.result.maxRiskTier,
     avoidedLabels: profileContext.result.avoidedLabels,

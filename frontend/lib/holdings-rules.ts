@@ -5,6 +5,15 @@ export interface SavedHolding {
   avgBuyPrice: number | null; // null = 모름
 }
 
+export type HoldingPosition = Pick<SavedHolding, "code" | "quantity">;
+export type HoldingsIssue = "invalid-quantity" | "duplicate-code";
+
+export function savedHoldingsIssue(holdings: readonly HoldingPosition[]): HoldingsIssue | null {
+  if (new Set(holdings.map(({ code }) => code)).size < holdings.length) return "duplicate-code";
+  if (holdings.some(({ quantity }) => !Number.isSafeInteger(quantity) || quantity < 1)) return "invalid-quantity";
+  return null;
+}
+
 export const QUANTITY_DIGITS = 9;
 export const PRICE_DIGITS = 12; // 1조 원 미만. 둘 다 안전한 정수 범위(2^53) 안
 export function digitsOnly(value: string, maxDigits: number): string {

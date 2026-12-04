@@ -67,6 +67,25 @@ for (const route of ["/", "/profile"]) {
   });
 }
 
+test("데모: 종목 마스터에만 있는 종목도 상세에서 판단을 남길 수 있다", async ({ page }) => {
+  await page.route("**/rest/v1/stocks?*", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("select") !== "code,name" || query.get("code") !== "eq.010130") return route.fallback();
+    return route.fulfill({ json: [{ code: "010130", name: "로딩 확인 종목" }] });
+  });
+  await startDemo(page);
+  await page.goto("/stocks/010130");
+  await expect(page.getByRole("heading", { name: "로딩 확인 종목", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "판단 기록", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "로딩 확인 종목 판단 기록" })).toBeVisible();
+  await page.getByRole("textbox", { name: "투자 전에 기대한 점" }).fill(ORIGINAL);
+  await page.getByRole("button", { name: "판단 기록 저장", exact: true }).click();
+  await expect(page).toHaveURL(DECISION_URL);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "로딩 확인 종목 돌아보기" })).toBeVisible();
+  await expect(page.getByText(ORIGINAL, { exact: true })).toBeVisible();
+});
+
 async function signUp(page: Page, email: string) {
   await page.goto("/login");
   await page.getByRole("button", { name: "이메일로 시작" }).click();

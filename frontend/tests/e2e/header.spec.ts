@@ -19,7 +19,7 @@ for (const width of [1280, 390]) {
     await expect(page.locator("header").getByRole("link")).toHaveCount(1);
 
     await finishDemo(page);
-    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
     const base = await logoBox(page);
     for (const box of signedOut) {
       expect(box.logo?.width).toBe(base.logo?.width);

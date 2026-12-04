@@ -94,7 +94,7 @@ export default function CreateDecision({ identity, requestedStock }: {
     };
     setValidation("");
     void command.run(input, async (id) => {
-      await saveDecision(identity, id, input);
+      await saveDecision(identity, id, input, context.stock.name);
       draft.clear();
     }, (savedId) => {
       router.replace(`/review?decision=${savedId}`);

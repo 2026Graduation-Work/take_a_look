@@ -15,6 +15,7 @@ import { useSignalHorizon } from "@/lib/use-signal-horizon";
 import StockRow from "./stock-card";
 import { useStockSearch } from "./use-stock-search";
 import { useStockMarks } from "./stock-marks";
+import { loadHoldingQuotes, type HoldingQuotes } from "../portfolio/holding-quotes";
 import {
   getAuthenticatedDashboardData,
   type DashboardData,
@@ -25,7 +26,9 @@ import { chartProvenance } from "@/lib/chart-detail";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import { SIGNAL_META } from "@/lib/display";
 import { dashboardSummary } from "@/lib/dashboard-summary";
-import { costBasis } from "@/lib/holdings-rules";
+import { costBasis, savedHoldingsIssue, type HoldingPosition } from "@/lib/holdings-rules";
+import { stockDetails } from "@/lib/mock-data";
+import { formatWeight, holdingClose, PORTFOLIO_CONCENTRATION_ID, summarizeConcentration, TOP_HOLDING_COUNT } from "@/lib/portfolio-concentration";
 import { holdingAlertsOutside } from "@/lib/recommendation-filter";
 import { loadStrongSignals, type StrongSignal } from "@/lib/strong-signals";
 import { loadDailyChanges, type DailyChange } from "@/lib/daily-changes";
@@ -53,6 +56,50 @@ function SectionHead({ title, control }: { title: string; control?: ReactNode })
         </div>
       )}
     </div>
+  );
+}
+
+function HoldingConcentrationLink({ positions }: { positions: HoldingPosition[] }) {
+  const publicData = isSupabaseConfigured();
+  const issue = savedHoldingsIssue(positions);
+  const codeKey = publicData && !issue ? positions.map(({ code }) => code).join(",") : "";
+  const [result, setResult] = useState<{ codeKey: string; quotes: HoldingQuotes } | null>(null);
+  useEffect(() => {
+    if (!codeKey) return;
+    let active = true;
+    void loadHoldingQuotes(getSupabaseClient(), codeKey.split(",")).then((quotes) => {
+      if (active) setResult({ codeKey, quotes });
+    });
+    return () => { active = false; };
+  }, [codeKey]);
+
+  if (codeKey && result?.codeKey !== codeKey) return null;
+  const summary = issue ? null : summarizeConcentration(positions.map(({ code, quantity }) => {
+    const quote = result?.quotes.get(code);
+    const demo = publicData ? undefined : stockDetails[code];
+    return {
+      code,
+      quantity,
+      name: code,
+      price: holdingClose(quantity, quote?.close ?? demo?.currentPrice, quote?.priceDate ?? demo?.priceProvenance?.asOf ?? null),
+      market: null,
+      volatilityBand: "unknown",
+    };
+  }), null);
+
+  let label = "저장한 보유 종목 확인";
+  if (summary?.kind === "unavailable") label = "보유 비중을 계산할 종가가 없어요.";
+  if (summary?.kind === "available") {
+    const scope = summary.excludedCount > 0 ? "종가를 확인한 종목 중 " : "";
+    label = summary.weights.length >= TOP_HOLDING_COUNT
+      ? `${scope}상위 ${TOP_HOLDING_COUNT}종목 비중 ${formatWeight(summary.topWeight)}`
+      : summary.excludedCount > 0 ? "종가를 확인한 보유 종목은 1개예요." : "한 종목만 보유 중이에요.";
+  }
+
+  return (
+    <Link href={`/portfolio#${PORTFOLIO_CONCENTRATION_ID}`} className="flex min-h-11 items-center gap-2 self-start px-1 text-sm text-body tabular-nums hover:underline">
+      {label}<span aria-hidden>›</span>
+    </Link>
   );
 }
 
@@ -128,6 +175,9 @@ export default function Dashboard(initialData: DashboardData) {
     getServerHoldingsSnapshot,
   );
   const savedHoldings = parseSavedHoldings(savedHoldingsSnapshot);
+  const holdingPositions = onboardingState.mode === "demo"
+    ? savedHoldings ?? initialData.holdingPositions
+    : authenticatedData?.holdingPositions ?? [];
   const savedCodes = [...(savedHoldings ?? holdings), ...watchlist, ...stocks].map(({ code }) => code).join(",");
   const [horizon, chooseHorizon] = useSignalHorizon();
   const publicData = isSupabaseConfigured();
@@ -285,6 +335,9 @@ export default function Dashboard(initialData: DashboardData) {
                 </span>
                 <span aria-hidden className="flex-none">›</span>
               </Link>
+              <Link href="/review" className="flex min-h-11 items-center gap-2 self-start text-sm text-body hover:underline">
+                돌아보기<span aria-hidden>›</span>
+              </Link>
             </section>
 
             <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-12 lg:gap-6">
@@ -306,6 +359,7 @@ export default function Dashboard(initialData: DashboardData) {
                       <button type="button" className="btn-secondary self-end" onClick={retryAuthenticatedData}>다시 시도</button>
                     </div>
                     : <PortfolioHeatmap holdings={activeHoldings} withoutSignalCount={holdingsWithoutSignal} horizon={horizon} />}
+                  {holdingPositions.length > 0 && <HoldingConcentrationLink positions={holdingPositions} />}
                 </div>
                 {changes && changeKey !== "[]" && <DailyChanges changes={changes} />}
                 {watchlist.length > 0 && (

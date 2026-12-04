@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import PortfolioConcentration, { type HoldingsIssue } from "../components/portfolio-concentration";
+import PortfolioConcentration from "../components/portfolio-concentration";
 import PortfolioHeatmap from "../components/portfolio-heatmap";
 import type { HoldingQuotes } from "./holding-quotes";
 import { chartProvenance } from "@/lib/chart-detail";
-import { costBasis } from "@/lib/holdings-rules";
+import { costBasis, type HoldingsIssue } from "@/lib/holdings-rules";
 import { stockDetails } from "@/lib/mock-data";
-import { summarizeConcentration, volatilityBand, type ConcentrationHolding } from "@/lib/portfolio-concentration";
-import { holdingValue } from "@/lib/portfolio-value";
+import { holdingClose, summarizeConcentration, volatilityBand, type ConcentrationHolding } from "@/lib/portfolio-concentration";
 import { PRICE_PROVENANCE } from "@/lib/providers/demo-snapshot";
 import type { SavedHolding } from "@/lib/save-holdings";
 import {
@@ -82,9 +81,7 @@ export default function HoldingsOverview({ holdings, quotes, issue }: {
     const latest = quotes?.get(holding.code);
     const close = publicData ? latest?.close : detail?.currentPrice;
     const asOf = (publicData ? latest?.priceDate : detail?.priceProvenance?.asOf) ?? null;
-    const price: ConcentrationHolding["price"] = close !== undefined && holdingValue({ quantity: holding.quantity, avgBuyPrice: close }) !== null
-      ? { kind: "available", value: close, asOf }
-      : { kind: "missing" };
+    const price = holdingClose(holding.quantity, close, asOf);
     const stock = metadata?.key === codeKey ? metadata.stocks.get(holding.code) : undefined;
     summaryHoldings.push({
       code: holding.code,

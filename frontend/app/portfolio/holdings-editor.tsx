@@ -11,9 +11,8 @@ import { useOnboarding } from "../components/onboarding-provider";
 import HoldingsForm, { HOLDINGS_INTRO } from "./holdings-form";
 import HoldingsOverview from "./holdings-overview";
 import { loadHoldingQuotes, type HoldingQuotes } from "./holding-quotes";
-import type { HoldingsIssue } from "../components/portfolio-concentration";
 import { getSupabaseClient } from "@/lib/supabase";
-import { holdingInputError } from "@/lib/holdings-rules";
+import { holdingInputError, savedHoldingsIssue } from "@/lib/holdings-rules";
 import {
   getSavedHoldingsSnapshot,
   getServerHoldingsSnapshot,
@@ -31,16 +30,6 @@ interface HoldingsEditorProps {
   marketStatus: MarketStatus;
   catalog: { code: string; name: string }[];
   demoHoldings: PortfolioHolding[];
-}
-
-function inspectSavedHoldings(holdings: SavedHolding[]): { holdings: SavedHolding[]; issue: HoldingsIssue | null } {
-  if (new Set(holdings.map(({ code }) => code)).size < holdings.length) {
-    return { holdings, issue: "duplicate-code" };
-  }
-  if (holdings.some(({ quantity }) => !Number.isSafeInteger(quantity) || quantity < 1)) {
-    return { holdings, issue: "invalid-quantity" };
-  }
-  return { holdings, issue: null };
 }
 
 export default function HoldingsEditor(props: HoldingsEditorProps) {
@@ -73,7 +62,8 @@ function AccountHoldingsEditor({
         }));
 
   const [rows, setRows] = useState<SavedHolding[]>(initial);
-  const [{ holdings: baseline, issue }, setBaseline] = useState(() => inspectSavedHoldings(initial));
+  const [baseline, setBaseline] = useState(initial);
+  const issue = savedHoldingsIssue(baseline);
   const codeKey = [...new Set([...rows, ...baseline].map(({ code }) => code))].sort().join(",");
   const [quoteSnapshot, setQuoteSnapshot] = useState<{ codes: string[]; quotes: HoldingQuotes } | null>(null);
   useEffect(() => {
@@ -110,7 +100,7 @@ function AccountHoldingsEditor({
       if (!active) return;
       if (next !== null) {
         setRows(next);
-        setBaseline(inspectSavedHoldings(next));
+        setBaseline(next);
       }
       setLoaded(true);
     }).catch((cause: unknown) => {
@@ -140,7 +130,7 @@ function AccountHoldingsEditor({
     setStatus("saving");
     try {
       await saveHoldings(rows, onboardingState.mode, onboardingState.userId);
-      setBaseline({ holdings: rows, issue: null });
+      setBaseline(rows);
       setStatus("saved");
     } catch (cause) {
       setStatus("idle");
