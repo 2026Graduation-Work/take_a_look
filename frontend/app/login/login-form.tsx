@@ -13,7 +13,7 @@ import Link from "next/link";
 import BrandHeader from "../components/brand-header";
 import Wordmark from "@/components/brand/Wordmark";
 import { SERVICE_TAGLINE } from "@/lib/brand";
-import { PRIVACY_ITEMS, PRIVACY_REFUSAL, PRIVACY_RETENTION } from "@/lib/privacy";
+import { DEMO_PRIVACY_DISPOSAL, PRIVACY_ITEMS, PRIVACY_REFUSAL, PRIVACY_RETENTION } from "@/lib/privacy";
 
 type AccountTab = "signin" | "signup";
 
@@ -231,7 +231,7 @@ function SignupConsent() {
             </div>
             <div>
               <dt className="text-body">동의하지 않을 권리</dt>
-              <dd className="m-0">{PRIVACY_REFUSAL}</dd>
+              <dd className="m-0">{PRIVACY_REFUSAL} {DEMO_PRIVACY_DISPOSAL}</dd>
             </div>
           </dl>
         </details>

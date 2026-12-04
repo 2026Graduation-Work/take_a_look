@@ -4,7 +4,7 @@ import BrandHeader from "../components/brand-header";
 import GuideAccount from "../guide/guide-account";
 import DisclaimerFooter from "../components/disclaimer-footer";
 import { SERVICE_NAME } from "@/lib/brand";
-import { PRIVACY_EFFECTIVE, PRIVACY_ITEMS as ITEMS } from "@/lib/privacy";
+import { DEMO_PRIVACY_DISPOSAL, DEMO_PRIVACY_STORAGE, PRIVACY_EFFECTIVE, PRIVACY_ITEMS as ITEMS } from "@/lib/privacy";
 
 export const metadata: Metadata = {
   title: "개인정보 처리방침",
@@ -57,7 +57,7 @@ export default function PrivacyPage() {
               보유 종목 화면 캡처는 이 기기의 브라우저 안에서만 읽고 어디에도 보내지 않아요. 사진과 읽은 글자는 저장하지 않고, 확인한 종목과 수량만 내가 저장을 누를 때 저장돼요.
             </p>
             <p className="m-0 text-sm text-body">
-              데모로 둘러볼 때 넣은 설문 결과, 보유 종목, 관심 종목과 메모는 이 브라우저에만 저장되고 서버로 보내지 않아요. 데모에서 로그아웃하면 성향 진단 결과, 보유 종목, 관심 종목, 판단 메모를 이 브라우저에서 모두 지워요.
+              데모에서 둘러볼 때 {DEMO_PRIVACY_STORAGE} {DEMO_PRIVACY_DISPOSAL}
             </p>
           </Section>
 
