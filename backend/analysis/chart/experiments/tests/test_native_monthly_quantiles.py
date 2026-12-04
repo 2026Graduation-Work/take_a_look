@@ -62,3 +62,48 @@ def test_native_rejects_length_mismatch():
     start, end, day, cell, value = synthetic()
     with pytest.raises(ValueError):
         native.monthly_quantiles(start, end, day, cell[:-1], value, 1)
+
+
+def test_native_matches_reference_at_min_cell_boundaries():
+    """199, 200, 201행 칸과 창 경계(시작일 포함, 달 첫날 제외), 결측 수익률이 섞인 경우(#534 진세 제안)."""
+    native = pytest.importorskip("takealook_native")
+    start, end = np.array([100], dtype=np.int64), np.array([200], dtype=np.int64)
+    days, cells, values = [], [], []
+    for cell, size in [(0, 199), (1, 200), (2, 201), (3, 199), (4, 199)]:
+        days += list(np.linspace(101, 199, size).astype(np.int64))
+        cells += [cell] * size
+        values += [np.nan if i % 10 == 0 else i / 1000 for i in range(size)]
+    days += [100, 200]  # 3번 칸에 시작일 관측(포함되어 200행), 4번 칸에 달 첫날 관측(빠져서 199행)
+    cells += [3, 4]
+    values += [np.nan, 0.5]
+    data = (start, end, np.array(days, dtype=np.int64), np.array(cells, dtype=np.int64), np.array(values))
+    got = native.monthly_quantiles(*data, 200)
+    expected = reference(*data, min_cell=200)
+    actual = pd.DataFrame(dict(zip(expected.columns, got)))
+    pd.testing.assert_frame_equal(actual, expected, check_dtype=False, rtol=1e-12, atol=1e-12)
+    assert actual.set_index("cell").n.to_dict() == {1: 200, 2: 201, 3: 200}
+
+
+def frame_for_ranges(seed=2, rows=6_000):
+    rng = np.random.default_rng(seed)
+    date = pd.Timestamp("2019-01-02") + pd.to_timedelta(rng.integers(0, 5 * 365, rows), unit="D")
+    frame = pd.DataFrame({
+        "Date": date, "return_date": date + pd.Timedelta(days=28),
+        "grade": rng.choice(["down", "neutral", "up"], rows), "vol_q": rng.integers(1, 6, rows),
+        "forward_return": np.round(rng.normal(0, 0.05, rows), 3)})
+    frame.loc[::13, "forward_return"] = np.nan
+    frame.loc[::17, "return_date"] = pd.NaT
+    return frame
+
+
+def test_monthly_ranges_same_with_and_without_native(monkeypatch):
+    """확장이 있으면 Rust, 없으면 pandas를 쓰고 두 경로의 결과 행과 분위수가 같다."""
+    pytest.importorskip("takealook_native")
+    from experiments import e0_range
+
+    frame = frame_for_ranges()
+    with_native = e0_range.monthly_ranges(frame, min_cell=30, lookback_months=12)
+    monkeypatch.setattr(e0_range, "takealook_native", None)
+    without = e0_range.monthly_ranges(frame, min_cell=30, lookback_months=12)
+    assert len(with_native) > 1000
+    pd.testing.assert_frame_equal(with_native, without, rtol=1e-12, atol=1e-12)
