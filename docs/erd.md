@@ -1,6 +1,6 @@
 # Supabase ERD
 
-`supabase/migrations/` 0001~0015 기준(0014까지 2026-10-07 `migration list` 확인, 0015는 2026-10-20 적용). 아래 그림은 사용자·예측 테이블(0001~0004), 0005 이후 테이블은 그림 다음 표에 있다. 스키마가 바뀌면 이 문서와 `frontend/lib/types.ts`를 함께 고친다.
+저장소의 `supabase/migrations/` 0001~0016 기준이다. 운영에는 0014까지 2026-10-07에 적용을 확인했고 0015는 2026-10-20에 적용했다. 0016은 운영 적용 전이다. 아래 그림은 사용자·예측 테이블(0001~0004)이다. 이후 테이블은 그림 다음 표에 있다. 스키마가 바뀌면 이 문서와 해당 프론트 타입을 함께 고친다.
 
 > 0004(2026-09-22): `portfolio_holdings.avg_buy_price` nullable. 비어 있으면 화면은 기준일 종가 × 수량으로 비중을 세고 "현재가 기준"으로 표시한다. RLS 정책은 그대로(3개).
 > 8축은 별도 컬럼 없이 `profile_payload.style_axes`에 저장하므로 0003 없이도 앱은 동작한다(8축만 null).
@@ -175,9 +175,18 @@ erDiagram
 | 0013 | `supply_demand` | 종목·거래일·개인·외국인(`foreign_investor`)·기관 순매수(주) | ✅ | 60영업일 |
 | 0014 | `stocks.volatility_annual`·`volatility_percentile`·`risk_as_of` | 1년 변동성·코스피 내 백분위·기준일 | ✅ | — |
 | 0015 | 함수 `budget_usage()` 확장, 뷰 권한 | RLS 꺼진 public 테이블, 24시간·7일 가입 수. 최신 신호 뷰는 SELECT만 | 서비스 롤만 | — |
+| 0016 | `decision_records`, `decision_reviews` | 당시 판단·체크·자료와 점검·정정 이력 | 본인만 | 판단 삭제 시 본문과 점검 제거. 계정 삭제 시 ID 표식까지 제거 |
 
 - `stocks`는 차트 서빙 universe(코스피 전 종목 + 에코프로비엠)로 매일 insert·update된다(`stock_master.py`, 삭제 없음). 위험 표시 규칙은 [stock-master-rules.md](stock-master-rules.md).
 - 0007 스냅샷 가드 트리거는 staging 배치의 스냅샷만 지우게 한다. 보존 정리는 `prune_chart_batches`가 한 트랜잭션 안에서 staging으로 돌린 뒤 스냅샷 → 배치 순서로 지운다.
+
+## 판단 기록과 돌아보기 (0016)
+
+- `decision_records`의 키는 `(user_id, id)`다. `user_id`는 `users.id`를 참조하며 계정 삭제 시 함께 지운다. 기대, 반대 상황, 재점검 조건, 질문과 자기신고 답, 자료 스냅숏은 최초 저장 값을 보존한다.
+- `decision_reviews`의 키는 `(user_id, decision_id, id)`다. `(user_id, decision_id)`가 판단을 참조하며 부모를 지우면 점검도 지운다. 한 판단 안의 `ordinal`은 고유하다. 원천 가격을 정정한 점검은 같은 판단의 앞선 항목을 `corrects_id`로 참조한다. 한 항목에는 직계 가격 정정을 한 번 붙일 수 있다. 사용자가 문구를 정정할 때도 새 점검에 대상과 이유를 남긴다.
+- 로그인 사용자는 RLS를 거쳐 본인의 활성 행과 허용 열을 읽는다. 직접 쓰기 권한은 없다. 쓰기 RPC는 예상 Auth UID와 세션을 대조하고 사용자 행, 판단 행 순서로 잠근다. 전용 롤 `decision_review_writer`는 로그인하거나 RLS를 우회할 수 없다. 비공개 `request_uid()`가 해당 롤에 세션 UID만 반환한다.
+- 기존 메모는 사용자가 복사를 선택한 경우 원천 종목·수정 시각을 확인해 새 판단에 담는다. 기록일은 새로 부여한다. 판단을 지우면 삭제 표식에 판단 ID와 사용자 ID만 남기고 지연 요청으로 되살아나는 것을 막는다.
+- 가격 비교는 동일 게시 배치의 수정종가 두 점을 사용한다. 코스피, 회사 보고서 수치, 원천 철회 판정은 원천 계약 확인이 필요하다. 0016의 기본 설정은 신규 쓰기를 닫는다. 운영 한도와 활성화는 팀이 확인한 후 별도 마이그레이션으로 적용한다.
 
 ## `ips_profiles.profile_payload.style_axes` 형태
 
