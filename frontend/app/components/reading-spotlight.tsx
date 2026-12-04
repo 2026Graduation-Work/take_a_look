@@ -111,7 +111,8 @@ export default function ReadingSpotlight({
     const find = (marker: ReadingTarget) => {
       if (marker === "tab-button") return tabButton;
       if (marker === "tab-list") return tabList;
-      const node = panel?.querySelector<HTMLElement>(`[data-reading-target="${marker}"]`);
+      const scope = marker === "overview-summary" ? root.current : panel;
+      const node = scope?.querySelector<HTMLElement>(`[data-reading-target="${marker}"]`);
       return node?.getClientRects().length ? node : null;
     };
     const expected = find(step.target);
