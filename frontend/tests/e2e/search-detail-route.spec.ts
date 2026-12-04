@@ -41,7 +41,7 @@ for (const mode of ["데모", "로그인"]) {
       await detailLink.click();
       await expect(page).toHaveURL("/stocks/005930");
       await expect(page.getByRole("heading", { name: "삼성전자", exact: true })).toBeVisible();
-      await page.getByRole("link", { name: "대시보드", exact: true }).click();
+      await page.getByRole("link", { name: "Take a Look 대시보드", exact: true }).click();
     }
 
     await expect(page.getByText("오늘 보여 줄 모델 신호가 아직 없어요.")).toBeVisible();
@@ -50,7 +50,7 @@ for (const mode of ["데모", "로그인"]) {
     await expect(detailLink).toHaveCount(0);
     await page.getByRole("link", { name: "삼성전자 005930", exact: true }).click();
     await expect(page).toHaveURL("/stocks/005930");
-    await page.getByRole("link", { name: "대시보드", exact: true }).click();
+    await page.getByRole("link", { name: "Take a Look 대시보드", exact: true }).click();
 
     await expect(page.getByText("오늘 보여 줄 모델 신호가 아직 없어요.")).toBeVisible();
     await search.fill("전자우");
