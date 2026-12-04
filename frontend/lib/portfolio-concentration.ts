@@ -41,10 +41,12 @@ export function volatilityBand(annual: number | null): VolatilityBand {
 }
 
 const percent = new Intl.NumberFormat("ko-KR", { style: "percent", maximumFractionDigits: 1 });
+const WEIGHT_BOUNDARY_SCALE = 1e12;
 
 export function formatWeight(weight: number): string {
-  if (weight > 0 && weight < 0.001) return "0.1% 미만";
-  if (weight > 0.999 && weight < 1) return "99.9% 초과";
+  const scaledWeight = Math.round(weight * WEIGHT_BOUNDARY_SCALE);
+  if (weight > 0 && scaledWeight < 0.001 * WEIGHT_BOUNDARY_SCALE) return "0.1% 미만";
+  if (scaledWeight > 0.999 * WEIGHT_BOUNDARY_SCALE && weight < 1) return "99.9% 초과";
   return percent.format(weight);
 }
 
