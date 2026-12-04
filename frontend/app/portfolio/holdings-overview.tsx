@@ -119,7 +119,12 @@ export default function HoldingsOverview({ holdings, quoteResult, onRetryQuotes,
   return (
     <>
       {loadingCloses ? <div aria-label="보유 종목 신호 불러오는 중" className="surface h-[330px] animate-pulse" /> : tiles.length > 0 && (
-        <PortfolioHeatmap holdings={tiles} withoutSignalCount={holdings.length - tiles.length} />
+        <section aria-labelledby="portfolio-signal-map-heading" className="flex flex-col gap-3">
+          <h2 id="portfolio-signal-map-heading" className="m-0 px-1 text-xl font-semibold text-ink">
+            신호 지도 (신호가 있는 종목만)
+          </h2>
+          <PortfolioHeatmap holdings={tiles} withoutSignalCount={holdings.length - tiles.length} />
+        </section>
       )}
       <PortfolioConcentration summary={summary} source={source} />
     </>

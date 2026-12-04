@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { READING_START_EVENT } from "@/lib/evidence-reading";
 
@@ -12,6 +12,7 @@ export default function MarketDetail({
   title = "시장 흔들림 설명",
   className = "flex-none lg:ml-auto",
   hover = false,
+  fitViewport = false,
   openState,
 }: {
   label: ReactNode;
@@ -19,6 +20,7 @@ export default function MarketDetail({
   title?: string;
   className?: string;
   hover?: boolean;
+  fitViewport?: boolean;
   openState?: { open: boolean; onOpenChange: (open: boolean) => void };
 }) {
   const id = useId();
@@ -49,12 +51,19 @@ export default function MarketDetail({
   }, []);
   const [position, setPosition] = useState({ top: 0, left: 0 });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const place = () => {
       const rect = trigger.current!.getBoundingClientRect();
       const width = Math.min(320, window.innerWidth - 32);
-      setPosition({ top: rect.bottom + 8, left: Math.max(16, Math.min(rect.left, window.innerWidth - width - 16)) });
+      const gap = 8;
+      let top = rect.bottom + gap;
+      if (fitViewport && panel.current) {
+        const height = panel.current.getBoundingClientRect().height;
+        const maxTop = window.innerHeight - gap - height;
+        if (top > maxTop) top = Math.max(gap, Math.min(rect.top - gap - height, maxTop));
+      }
+      setPosition({ top, left: Math.max(16, Math.min(rect.left, window.innerWidth - width - 16)) });
     };
     const outside = (event: PointerEvent) => {
       const target = event.target as Node;
@@ -79,7 +88,7 @@ export default function MarketDetail({
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("keydown", escape);
     };
-  }, [open, setOpen]);
+  }, [fitViewport, open, setOpen]);
 
   return (
     <div ref={root} className={className} onPointerEnter={enter} onPointerLeave={leave}>
@@ -109,7 +118,7 @@ export default function MarketDetail({
             role="region"
             aria-label={title}
             style={{ top: position.top, left: position.left }}
-            className="glass fixed z-50 w-[min(320px,calc(100vw-32px))] rounded-md bg-white/90 p-4 text-xs text-body"
+            className={`glass fixed z-50 w-[min(320px,calc(100vw-32px))] rounded-md bg-white/90 p-4 text-xs text-body${fitViewport ? " max-h-[calc(100dvh-16px)] overflow-y-auto" : ""}`}
           >
             {children}
           </div>,

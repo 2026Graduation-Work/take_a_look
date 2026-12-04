@@ -22,7 +22,7 @@ async function openHeatmap(page: Page, weights = [86, 14], secondName = "삼성�
   await page.goto("/");
   const map = page.getByRole("list", { name: "보유 종목별 오늘 모델 신호" });
   await expect(map.getByRole("listitem")).toHaveCount(2);
-  await expect(map.getByRole("listitem", { name: /삼성전자/ })).toHaveAccessibleName(/상승 신호/);
+  await expect(map.getByRole("link", { name: /삼성전자/ })).toHaveAccessibleName(/상승 신호/);
   return map;
 }
 
@@ -85,11 +85,11 @@ test("치우친 비중에서도 작은 칸은 최소 폭으로 이름을 보이�
   await page.setViewportSize({ width: 1280, height: 900 });
   const map = await openHeatmap(page);
   await expect(page.getByLabel("보유 종목 정보 선택")).toBeHidden();
-  const small = map.getByRole("listitem", { name: /삼성전자/ });
+  const small = map.getByRole("link", { name: /삼성전자/ });
   await expect(small.getByText("삼성전자", { exact: true })).toBeVisible();
-  await expect(map.getByRole("listitem", { name: /SK하이닉스/ }).getByText("SK하이닉스", { exact: true })).toBeVisible();
+  await expect(map.getByRole("link", { name: /SK하이닉스/ }).getByText("SK하이닉스", { exact: true })).toBeVisible();
   const box = (await small.boundingBox())!;
-  const large = (await map.getByRole("listitem", { name: /SK하이닉스/ }).boundingBox())!;
+  const large = (await map.getByRole("link", { name: /SK하이닉스/ }).boundingBox())!;
   expect(box.width / (box.width + large.width)).toBeCloseTo(0.3, 1);
   const point = { x: box.x + box.width / 2, y: box.y + box.height * 0.9 };
   await page.mouse.move(point.x, point.y);
@@ -121,9 +121,9 @@ test("치우친 비중에서도 작은 칸은 최소 폭으로 이름을 보이�
 test("99:1 비중과 화면 가장자리에서도 팝업이 화면 밖으로 잘리지 않는다", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const map = await openHeatmap(page, [99, 1]);
-  const small = map.getByRole("listitem", { name: /삼성전자/ });
+  const small = map.getByRole("link", { name: /삼성전자/ });
   const box = (await small.boundingBox())!;
-  const large = (await map.getByRole("listitem", { name: /SK하이닉스/ }).boundingBox())!;
+  const large = (await map.getByRole("link", { name: /SK하이닉스/ }).boundingBox())!;
   expect(box.width / (box.width + large.width)).toBeCloseTo(0.3, 1);
   await expect(small.getByText("삼성전자", { exact: true })).toBeVisible();
   await small.hover();
@@ -140,7 +140,7 @@ test("99:1 비중과 화면 가장자리에서도 팝업이 화면 밖으로 잘
 
 test("키보드 포커스로 정보를 읽고 Enter로 상세 화면에 들어간다", async ({ page }) => {
   const map = await openHeatmap(page, [81, 19]);
-  const first = map.getByRole("listitem", { name: /SK하이닉스/ });
+  const first = map.getByRole("link", { name: /SK하이닉스/ });
   await first.focus();
   await expect(page.getByRole("tooltip")).toContainText("비중 81%");
   await page.keyboard.press("Tab");
@@ -153,7 +153,7 @@ test("키보드 포커스로 정보를 읽고 Enter로 상세 화면에 들어�
 test("타일 공간이 줄었다 넓어져도 이름은 늘 보이고, 좁으면 평가금액 (비중)만 숨긴다", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const map = await openHeatmap(page, [60, 40]);
-  const small = map.getByRole("listitem", { name: /삼성전자/ });
+  const small = map.getByRole("link", { name: /삼성전자/ });
   await expect(small.getByText("삼성전자", { exact: true })).toBeVisible();
   await expect(small.getByText("상승", { exact: true })).toHaveCount(0);
   await expect(small.getByText(/만원 \(40%\)$/)).toBeVisible();
@@ -200,7 +200,7 @@ test.describe("터치", () => {
 
   test("탭하면 보유 정보가 열리고 닫기, 바깥 탭, 상세 이동이 가능하다", async ({ page }, testInfo) => {
     const map = await openHeatmap(page);
-    const small = map.getByRole("listitem", { name: /삼성전자/ });
+    const small = map.getByRole("link", { name: /삼성전자/ });
     const popup = page.getByRole("dialog", { name: "삼성전자 보유 정보" });
     await small.tap();
     await expect(page).toHaveURL("/");

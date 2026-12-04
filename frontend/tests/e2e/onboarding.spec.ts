@@ -120,7 +120,7 @@ test("new user: 환영 -> 16문항 -> 결과 -> 보유 종목 1개 -> 대시보�
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("보유 종목 중 하락 신호는 없어요.");
   await expect(page.getByRole("list", { name: "보유 종목별 오늘 모델 신호" }).getByRole("listitem")).toHaveCount(1);
-  await expect(page.getByRole("listitem", { name: /삼성전자,.*평가금액 275만원/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /삼성전자 275만원.*평가금액 기준/ })).toBeVisible();
   await expect(page.getByText("종가가 없는 종목은 매입금액 기준")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "신호가 강한 종목" })).toBeVisible();
   await expect(page.getByText("데모 계정")).toBeVisible();

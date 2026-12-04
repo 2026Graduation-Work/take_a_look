@@ -27,7 +27,7 @@ test("1. 신호 방향과 함께 '앞으로 4주'를 한 번씩 보여 미래 �
   const strong = page.getByRole("region", { name: "신호가 강한 종목" });
   await expect(strong.getByRole("heading", { name: /^(상승|하락)$/ })).toHaveCount(0);
   await expect(page.locator('[data-stock-row="005930"]')).toHaveText("삼성전자005930하락");
-  const tile = page.getByRole("list", { name: "보유 종목별 오늘 모델 신호" }).getByRole("listitem", { name: /삼성전자/ });
+  const tile = page.getByRole("list", { name: "보유 종목별 오늘 모델 신호" }).getByRole("link", { name: /삼성전자/ });
   await expect(tile).toHaveAccessibleName(/앞으로 4주 하락 신호/);
   await expect(page.getByText(/방향이에요|맞는다는 보장/)).toHaveCount(0);
   await expect(page.getByText(/참고 정보로 틀릴 수 있어요/)).toBeVisible();

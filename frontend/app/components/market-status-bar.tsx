@@ -89,6 +89,7 @@ export default function MarketStatusBar({ status: snapshot }: { status: MarketSt
               <MarketDetail
                 className="w-fit"
                 title="원/달러 설명"
+                fitViewport
                 openState={{ open: activeDetail === "fx", onOpenChange: setFxOpen }}
                 label={
                   <>

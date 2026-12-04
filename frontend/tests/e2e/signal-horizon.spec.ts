@@ -23,7 +23,7 @@ test("앞으로 4주 | 1주 전환: 목록·문구가 바뀌고 이 기기에 �
 
   const group = page.getByRole("tablist", { name: "신호 기간" });
   const strong = page.getByRole("region", { name: "신호가 강한 종목" });
-  const tile = page.getByRole("list", { name: "보유 종목별 오늘 모델 신호" }).getByRole("listitem", { name: /삼성전자/ });
+  const tile = page.getByRole("list", { name: "보유 종목별 오늘 모델 신호" }).getByRole("link", { name: /삼성전자/ });
   await expect(group.getByRole("tab", { name: "4주" })).toHaveAttribute("aria-selected", "true");
   await expect(strong.locator('[data-stock-row="005930"]')).toContainText("상승");
   await expect(tile).toHaveAccessibleName(/앞으로 4주 상승 신호/);
