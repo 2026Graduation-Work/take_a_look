@@ -81,7 +81,7 @@ test("M02: a one-week dashboard signal opens the same model, band and feature ba
   await page.getByRole("tab", { name: "4주", exact: true }).click();
   await expect(page.getByRole("heading", { name: "모델 신호 상승" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "4주", selected: true })).toBeVisible();
-  await page.getByRole("link", { name: "대시보드", exact: true }).click();
+  await page.getByRole("link", { name: "Take a Look 대시보드", exact: true }).click();
   await expect(page.getByRole("tab", { name: "4주", exact: true })).toHaveAttribute("aria-selected", "true");
 });
 
