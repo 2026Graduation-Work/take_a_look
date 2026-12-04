@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import ConfirmButton from "@/app/components/confirm-button";
 import { EXAMPLE_REPORTS } from "@/lib/decision-review/demo";
@@ -24,7 +24,8 @@ export default function ReviewDetail({ identity, decisionId }: {
   const [refetch, setRefetch] = useState(0);
   const [price, setPrice] = useState<PriceSnapshot>(NO_DEMO_PRICE);
   const [priceReload, setPriceReload] = useState(0);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<{ text: string; focus?: true } | null>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
   const [more, setMore] = useState(false);
   const removal = useCommand();
   const correctionCommand = useCommand();
@@ -58,6 +59,13 @@ export default function ReviewDetail({ identity, decisionId }: {
     return () => { active = false; };
   }, [identity, stockCode, priceReload]);
 
+  useEffect(() => {
+    const message = noticeRef.current;
+    if (!notice?.focus || !message) return;
+    message.focus({ preventScroll: true });
+    message.scrollIntoView({ block: "center" });
+  }, [notice]);
+
   if (!detail) return (
     <div className="surface grid gap-2 p-6">
       {!loadError ? <p role="status">판단 기록을 불러오는 중이에요.</p> :
@@ -88,7 +96,7 @@ export default function ReviewDetail({ identity, decisionId }: {
       unchanged = await correctPrice(identity, decisionId, id, latestEntryId, input) === "no_change";
       correctionDraft.clear();
     }, () => {
-      setNotice(unchanged ? "비교에 쓴 가격 자료가 같아요." : "가격 정정을 따로 저장했어요.");
+      setNotice({ text: unchanged ? "비교에 쓴 가격 자료가 같아요." : "가격 정정을 따로 저장했어요." });
       load();
     });
   }
@@ -105,7 +113,9 @@ export default function ReviewDetail({ identity, decisionId }: {
         {schedule.kind === "manual" && <p className="text-sm text-body wrap-anywhere">다시 볼 조건, {schedule.text}</p>}
       </header>
       {loadError && <SaveNotice message={loadError} />}
-      {notice && <p role="status" className="px-1 text-sm font-medium">{notice}</p>}
+      {notice && <p ref={noticeRef} role="status" tabIndex={notice.focus ? -1 : undefined} className="px-1 text-sm font-medium">
+        {notice.text}
+      </p>}
       <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="grid min-w-0 gap-6">
           {record.example && <ExampleComparison />}
@@ -162,7 +172,7 @@ export default function ReviewDetail({ identity, decisionId }: {
           </PriceMovement>
         </div>
         <AddReview detail={detail} identity={identity} price={price} refresh={load} reloadPrice={reloadPrice} onSaved={() => {
-          setNotice("점검을 따로 저장했어요.");
+          setNotice({ text: "점검을 따로 저장했어요.", focus: true });
           load();
         }} />
       </div>
