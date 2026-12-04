@@ -4,7 +4,9 @@ import { finishDemo } from "./demo-steps";
 async function logoBox(page: Page) {
   const header = page.locator("header").first();
   await expect(header).toBeVisible();
-  const logo = await header.getByRole("link", { name: "대시보드" }).boundingBox();
+  const link = header.getByRole("link", { name: "대시보드" });
+  await expect(link).toBeVisible(); // 첫 로드에 헤더가 한 번 바뀌어 그려지는 사이에 재면 null이 된다
+  const logo = await link.boundingBox();
   const bar = await header.boundingBox();
   return { logo, height: bar?.height };
 }

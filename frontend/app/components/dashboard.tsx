@@ -240,8 +240,8 @@ export default function Dashboard(initialData: DashboardData) {
         marketStatus={marketStatus}
       />
 
-      <div
-        className="mx-auto box-border flex w-full max-w-[1200px] flex-col gap-6 px-4 pb-12 pt-6 sm:px-6 lg:px-8"
+      <main
+        className="page flex flex-col gap-6 pb-12 pt-6"
         aria-busy={loadingAuthenticatedData}
       >
         {dataError && (
@@ -394,7 +394,7 @@ export default function Dashboard(initialData: DashboardData) {
 
           </>
         )}
-      </div>
+      </main>
 
       <DisclaimerFooter fixed={false} />
     </div>

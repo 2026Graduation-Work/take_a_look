@@ -27,6 +27,7 @@
 
   /* ── 면·선 (애플 웹 톤). 구분은 선보다 면으로 ── */
   --color-page: #f5f5f7;
+  --page-max: 1440px; /* 넓은 화면을 채우는 공통 최대 폭 */
   --color-surface: #ffffff;
   --color-field: #f5f5f7; /* 흰 면 안의 입력칸·묶음 */
   --color-track: #e8e8ed; /* 막대 바탕·세그먼트 바탕 */
@@ -178,19 +179,19 @@ summary::-webkit-details-marker {
 
 /* ── 컴포넌트 기본형 (DESIGN.md 4장). 유틸리티로 덮어쓸 수 있게 components 층에 둔다 ── */
 @layer components {
-  /* 화면 규칙 v2 정렬: 모든 페이지 본문 왼쪽 끝 = 헤더 로고. 컨테이너는 헤더와 같은 1200px·여백 하나.
-     글을 읽는 페이지는 안쪽 .page-narrow로 폭만 좁히고 왼쪽 정렬은 그대로 둔다 */
+  /* 화면 규칙 v3 정렬(12/04): 모든 페이지가 .page 하나를 쓴다. 같은 최대 폭, 같은 좌우 여백, 본문 왼쪽 끝 = 헤더 로고.
+     글을 읽는 페이지(.page-narrow, .page-wide)도 폭은 같고, 문단 한 줄 길이만 줄인다 */
   .page {
     box-sizing: border-box;
     width: 100%;
-    max-width: 1200px;
+    max-width: var(--page-max);
     margin-inline: auto;
     padding-inline: 1rem;
   }
   @media (min-width: 40rem) { .page { padding-inline: 1.5rem; } }
   @media (min-width: 64rem) { .page { padding-inline: 2rem; } }
-  .page-narrow { max-width: 720px; }
-  .page-wide { max-width: 960px; }
+  .page-narrow :where(p, dd),
+  .page-wide :where(p, dd) { max-width: 46rem; }
   /* 버튼 3종: 기본(초록, 화면에 하나) · 보조(회색 면) · 글자 */
   .btn-primary,
   .btn-secondary {
