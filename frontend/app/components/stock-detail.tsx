@@ -472,7 +472,13 @@ export default function StockDetailView({
                     </div>
                     {hasBand && <p id="overview-return-range" data-reading-target="overview-cohort" className="m-0 text-sm text-body">
                       {bandSentence(horizon, detail.returnBand.ciLevel)}:{" "}
-                      <strong data-reading-target="overview-range" className="font-semibold tabular-nums text-ink">{range}</strong>
+                      <strong data-reading-target="overview-range" className="font-semibold tabular-nums text-ink">{range}</strong>{" "}
+                      {similar?.period_start && similar.period_end && (
+                        <span className="inline-block text-xs tabular-nums text-muted">
+                          {similar.period_start.slice(0, 7).replace("-", ".")}~{similar.period_end.slice(0, 7).replace("-", ".")},{" "}
+                          {similar.sample_count.toLocaleString("ko-KR")}건
+                        </span>
+                      )}
                     </p>}
                     {hasPriceChart ? (
                       <PriceHistoryChart
