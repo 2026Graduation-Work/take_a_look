@@ -230,11 +230,13 @@ export default function SurveyFlow() {
     });
   }
 
+  const [turned, setTurned] = useState(false);
   const pages = pagesFor(draft);
   const page = pages[draft.page];
   const last = draft.page === pages.length - 1;
 
   function goTo(index: number) {
+    setTurned(true);
     update({ page: Math.min(Math.max(0, index), pages.length - 1) });
   }
 
@@ -363,6 +365,7 @@ export default function SurveyFlow() {
             page={page}
             last={last}
             restored={restored}
+            turned={turned}
             submitting={submitting}
             error={error}
             onAnswer={update}
@@ -439,6 +442,7 @@ function QuestionPage({
   page,
   last,
   restored,
+  turned,
   submitting,
   error,
   onAnswer,
@@ -451,6 +455,7 @@ function QuestionPage({
   page: Page;
   last: boolean;
   restored: boolean;
+  turned: boolean;
   submitting: boolean;
   error: string;
   onAnswer: (next: Partial<Draft>) => void;
@@ -498,7 +503,7 @@ function QuestionPage({
         <p className="mb-0 mt-5 rounded-md bg-field px-4 py-3 text-sm text-body">저장해 둔 응답을 불러왔어요. 이어서 답하면 돼요.</p>
       )}
 
-      <div key={draft.page} className="swap-in mt-8 flex flex-1 flex-col">
+      <div key={draft.page} className={`mt-8 flex flex-1 flex-col ${turned ? "swap-in" : ""}`}>
         {page.kind === "style" && (
           <fieldset key={page.question.id} className="m-0 flex flex-col gap-5 border-0 p-0">
             <p className="m-0 text-xs text-muted">{page.axis.help}</p>

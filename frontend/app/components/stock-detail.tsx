@@ -232,7 +232,9 @@ export default function StockDetailView({
   const tabs = ["overview", ...detailTabs] as const;
   const activeTab: StockTab = tabs.includes(selectedTab) ? selectedTab : "overview";
 
+  const [swapped, setSwapped] = useState(false);
   const selectTab = useCallback((tab: StockTab, moveFocus = false) => {
+    setSwapped(true);
     const next = new URL(window.location.href);
     if (tab === "overview") next.searchParams.delete("tab");
     else next.searchParams.set("tab", tab);
@@ -412,6 +414,7 @@ export default function StockDetailView({
             data-reading-panel={id}
             aria-labelledby={`stock-tab-${id}`}
             hidden={activeTab !== id}
+            className={swapped ? "swap-in" : undefined}
             tabIndex={0}
           >
             {activeTab === id && (
