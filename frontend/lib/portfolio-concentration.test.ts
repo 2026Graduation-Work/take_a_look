@@ -106,3 +106,28 @@ test("percentage formatting keeps exact endpoints distinct from small difference
   assert.equal(formatWeight(0.9998), "99.9% 초과");
   assert.equal(formatWeight(1), "100%");
 });
+
+test("top two weight preserves the 99.9% boundary with fractional closing prices", () => {
+  const price = { kind: "available", value: 100.4, asOf: "2026-11-27" } as const;
+  for (const [shares, expected] of [
+    [[6_000, 3_989, 11], "99.9%"],
+    [[600, 399, 1], "99.9%"],
+    [[6_000, 3_991, 9], "99.9% 초과"],
+    [[600, 399], "100%"],
+  ] as const) {
+    const result = summarizeConcentration(
+      shares.map((quantity, index) => holding(`00000${index + 1}`, quantity, { price })),
+      null,
+    );
+    assert.equal(result.kind, "available");
+    assert.equal(formatWeight(result.topWeight), expected, `${shares.join(", ")}주`);
+  }
+
+  const shares = [120_000, 79_800, ...Array.from({ length: 200 }, () => 1)];
+  const result = summarizeConcentration(
+    shares.map((quantity, index) => holding(String(index + 1).padStart(6, "0"), quantity, { price })),
+    null,
+  );
+  assert.equal(result.kind, "available");
+  assert.equal(formatWeight(result.topWeight), "99.9%");
+});

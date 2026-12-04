@@ -110,8 +110,14 @@ test("F1 로그인: 5종목의 평가금액 비중, 실질 종목 수, 시장·�
   await concentration(page).getByRole("button", { name: "실질 종목 수 설명 보기" }).press("Enter");
   const definition = page.getByRole("region", { name: "실질 종목 수 설명", exact: true });
   await expect(definition).toContainText("종목마다 같은 금액");
+  const explanation = await definition.locator("p").innerText();
   await page.keyboard.press("Escape");
   await expect(definition).toHaveCount(0);
+
+  await page.goto("/glossary");
+  const term = page.getByRole("term").filter({ hasText: /^실질 종목 수$/ });
+  await expect(term).toBeVisible();
+  await expect(term.locator("+ dd")).toHaveText(explanation);
 });
 
 test("F2·F4 데모: 보유 한 종목의 실질 종목 수는 1이고 예전 설문 없이도 비중을 읽는다", async ({ page }) => {
@@ -155,6 +161,41 @@ test("모델 신호가 없어도 게시된 종가와 날짜를 보유 비중에 
   const tiles = page.getByRole("list", { name: "보유 종목별 오늘 모델 신호" }).getByRole("listitem");
   await expect(tiles).toHaveCount(1);
   await expect(tiles.first()).toHaveAccessibleName(/삼성전자/);
+});
+
+test("시세 조회 실패를 알리고 다시 불러왔을 때 빈 응답과 유효한 종가를 구분한다", async ({ page }) => {
+  const codes = STOCKS.slice(0, 2).map(({ code }) => code);
+  await mockMarketData(page, () => codes);
+  let response: "failure" | "priced" | "empty" = "failure";
+  await page.route("**/rest/v1/latest_chart_signal_snapshots?*", (route) => {
+    const select = new URL(route.request().url()).searchParams.get("select");
+    if (!select?.includes("close:payload->") || response === "priced") return route.fallback();
+    return response === "failure"
+      ? route.fulfill({
+        status: 503,
+        headers: { "Retry-After": "0", "Access-Control-Expose-Headers": "Retry-After" },
+        json: { message: "Service unavailable" },
+      })
+      : route.fulfill({ json: [] });
+  });
+  await openDemoWithHoldings(page, sampleHoldings([6, 4]));
+
+  const summary = concentration(page);
+  const retry = summary.getByRole("button", { name: "시세 다시 불러오기" });
+  await expect(summary).toContainText("시세를 불러오지 못했어요.");
+  await expect(weights(page)).toHaveCount(0);
+  const quantity = page.getByLabel("삼성전자 수량", { exact: true });
+  await quantity.fill("7");
+  response = "priced";
+  await retry.click();
+  await expect(quantity).toHaveValue("7");
+  await expect(weights(page)).toHaveText([/삼성전자.*60%/, /에코프로비엠.*40%/]);
+  await page.getByRole("button", { name: "되돌리기" }).click();
+
+  response = "empty";
+  await page.reload();
+  await expect(summary).toContainText("종가를 확인할 수 없어 보유 2종목의 비중을 계산할 수 없어요.");
+  await expect(retry).toHaveCount(0);
 });
 
 test("같은 코드로 저장된 두 행을 보존하고 사용자가 정리해 저장할 때까지 비중을 표시하지 않는다", async ({ page }) => {

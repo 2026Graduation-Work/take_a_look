@@ -10,7 +10,7 @@ import { WatchlistEditor } from "../components/stock-marks";
 import { useOnboarding } from "../components/onboarding-provider";
 import HoldingsForm, { HOLDINGS_INTRO } from "./holdings-form";
 import HoldingsOverview from "./holdings-overview";
-import { loadHoldingQuotes, type HoldingQuotes } from "./holding-quotes";
+import { loadHoldingQuotes, type HoldingQuoteResult } from "./holding-quotes";
 import type { HoldingsIssue } from "../components/portfolio-concentration";
 import { getSupabaseClient } from "@/lib/supabase";
 import { holdingInputError } from "@/lib/holdings-rules";
@@ -75,17 +75,26 @@ function AccountHoldingsEditor({
   const [rows, setRows] = useState<SavedHolding[]>(initial);
   const [{ holdings: baseline, issue }, setBaseline] = useState(() => inspectSavedHoldings(initial));
   const codeKey = [...new Set([...rows, ...baseline].map(({ code }) => code))].sort().join(",");
-  const [quoteSnapshot, setQuoteSnapshot] = useState<{ codes: string[]; quotes: HoldingQuotes } | null>(null);
+  const [quoteSnapshot, setQuoteSnapshot] = useState<{ codes: string[]; result: HoldingQuoteResult } | null>(null);
+  const [quoteRetry, setQuoteRetry] = useState(0);
   useEffect(() => {
     let active = true;
     const codes = codeKey ? codeKey.split(",") : [];
-    void loadHoldingQuotes(getSupabaseClient(), codes).then((quotes) => {
-      if (active) setQuoteSnapshot({ codes, quotes });
+    void loadHoldingQuotes(getSupabaseClient(), codes).then((result) => {
+      if (active) setQuoteSnapshot({ codes, result });
     });
     return () => {
       active = false;
     };
-  }, [codeKey]);
+  }, [codeKey, quoteRetry]);
+  const quoteResult = quoteSnapshot?.result;
+  const savedQuoteResult = quoteSnapshot && baseline.every(({ code }) => quoteSnapshot.codes.includes(code))
+    ? quoteSnapshot.result
+    : null;
+  const retryQuotes = () => {
+    setQuoteSnapshot(null);
+    setQuoteRetry((attempt) => attempt + 1);
+  };
   const dirty = JSON.stringify(rows) !== JSON.stringify(baseline);
 
   // 새로고침·탭 닫기 때만 막는다. ponytail: 앱 안 링크 이동은 못 막음, 필요해지면 라우터 가드 추가
@@ -171,7 +180,7 @@ function AccountHoldingsEditor({
             </>}
           </div>
         ) : (
-          <HoldingsForm key={formVersion} rows={rows} onRowsChange={changeRows} catalog={catalog} supabaseMode={supabaseMode} closes={quoteSnapshot?.quotes ?? new Map()} />
+          <HoldingsForm key={formVersion} rows={rows} onRowsChange={changeRows} catalog={catalog} supabaseMode={supabaseMode} closes={quoteResult?.kind === "ready" ? quoteResult.quotes : new Map()} />
         )}
 
         {saveError && (
@@ -206,7 +215,8 @@ function AccountHoldingsEditor({
         {loaded && (
           <HoldingsOverview
             holdings={baseline}
-            quotes={quoteSnapshot && baseline.every(({ code }) => quoteSnapshot.codes.includes(code)) ? quoteSnapshot.quotes : null}
+            quoteResult={savedQuoteResult}
+            onRetryQuotes={retryQuotes}
             issue={issue}
           />
         )}
