@@ -70,6 +70,7 @@
 | [research/usability-test-plan.md](research/usability-test-plan.md) | 사용성 평가 계획 |
 | [research/persona-walkthrough-2026-10.md](research/persona-walkthrough-2026-10.md) | 페르소나 시나리오 점검 |
 | [research/source-display.md](research/source-display.md) | 기준 시점과 출처 표시 조사 |
+| [research/w6-macro-indicators.md](research/w6-macro-indicators.md) | ECOS 거시 지표 5개의 공표 시차와 시장 바 환율 계약 제안 |
 | [research/benchmark-kimsabu.md](research/benchmark-kimsabu.md) | 김사부 투자비서와 비교(형태, 예측, 매매, 안내, 데이터 원칙), 가져올 점 2가지 |
 | [research/beginner-tips-sources.md](research/beginner-tips-sources.md) | "알고 계셨나요" 팁 42개의 선정 기준, 레퍼런스, 원문 대조 결과 |
 | [research/oss-scan.md](research/oss-scan.md) | 오픈소스와 무료 공급원 조사, 채택 결정 |
