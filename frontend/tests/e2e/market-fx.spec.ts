@@ -47,6 +47,22 @@ test("원/달러는 지수와 다른 기준일과 출처를 전용 설명에서 
   await expect(indexDetail).not.toContainText(/원\/달러|2025\.12\.29|ECOS/);
 });
 
+test("확대에 해당하는 작은 화면에서 원/달러 설명 전체를 바로 읽을 수 있다", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2025-12-30T19:00:00+09:00"));
+  await finishDemo(page);
+  await page.setViewportSize({ width: 195, height: 422 });
+  const fx = page.getByRole("button", { name: "원/달러 1,385.2원 설명 보기" });
+  await fx.press("Enter");
+
+  const detail = page.getByRole("region", { name: "원/달러 설명" });
+  await expect(detail).toBeInViewport({ ratio: 1 });
+  await expect(detail.getByText("예시 기준일 2025.12.29")).toBeInViewport({ ratio: 1 });
+  await expect(detail.getByText("가정한 출처 한국은행 ECOS 매매기준율")).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
+  await expect(fx).toBeFocused();
+});
+
 test("환율만 누락되면 두 지수와 지수 기준일을 그대로 읽을 수 있다", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2025-12-31T19:00:00+09:00"));
   await page.route("**/rest/v1/market_status?**", route => route.fulfill({ headers: {
