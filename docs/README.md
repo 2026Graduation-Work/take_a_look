@@ -42,6 +42,7 @@
 | [../backend/analysis/chart/serving/OPERATIONS.md](../backend/analysis/chart/serving/OPERATIONS.md) | H5, H20 실행과 DB 발행 절차 |
 | [../backend/analysis/chart/experiments/backtest/EXECUTION_SPEC.md](../backend/analysis/chart/experiments/backtest/EXECUTION_SPEC.md) | 백테스트 체결 순서, 장벽 기준, 비용, 회귀 방지 테스트 |
 | [../backend/analysis/text/VALUE_PIPELINE_VALIDATION.md](../backend/analysis/text/VALUE_PIPELINE_VALIDATION.md) | 가치투자 파이프라인 출력 검증 절차 |
+| [research/w6-financial-metrics.md](research/w6-financial-metrics.md) | 재무 지표 3개의 계산 원천, 저장 계약, OpenDART 호출 예산 제안 |
 
 ## 화면과 브랜드
 
