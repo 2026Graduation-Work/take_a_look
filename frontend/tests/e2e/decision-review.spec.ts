@@ -60,7 +60,8 @@ for (const route of ["/", "/profile"]) {
     await page.getByLabel("김민지 계정 메뉴").click();
     await page.getByRole("button", { name: "로그아웃", exact: true }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText("판단 기록이 이 브라우저에서 삭제돼요.");
+    await expect(dialog).toContainText("판단 기록(기대, 확인한 자료, 다시 볼 일정)은 이 브라우저에만 저장돼요.");
+    await expect(dialog).toContainText("데모에서 로그아웃하면 데모에 저장한 정보를 이 브라우저에서 지워요.");
     await dialog.getByRole("button", { name: "로그아웃", exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);
     expect(await hasSavedDemoDecisions(page)).toBe(false);

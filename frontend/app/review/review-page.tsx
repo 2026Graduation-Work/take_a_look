@@ -46,6 +46,9 @@ function ReviewMain({ identity, page, ...route }: RouteProps & { identity: Ident
       <header className="grid gap-2 px-1">
         <h1 className="text-2xl font-semibold text-ink">판단 기록과 돌아보기</h1>
         <p className="text-sm text-body">투자 전에 남긴 생각을 새로 확인한 자료와 나란히 살펴봐요.</p>
+        {identity?.mode === "demo" && (
+          <p className="text-xs text-muted">판단 기록은 이 브라우저에만 저장돼요. 로그아웃하면 지워요.</p>
+        )}
         {(route.requestedDecision || route.requestedStock || route.newRecord) && (
           <Link className="btn-text justify-self-start" href="/review">기록 목록</Link>
         )}

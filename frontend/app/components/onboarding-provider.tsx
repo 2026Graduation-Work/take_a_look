@@ -19,7 +19,6 @@ import {
 } from "@/lib/auth";
 import BrandHeader from "./brand-header";
 import { isChartPreview } from "@/lib/chart-preview-config";
-import { DEMO_PRIVACY_DISPOSAL, DEMO_PRIVACY_STORAGE } from "@/lib/privacy";
 import { storageBlocked } from "@/lib/storage-keys";
 
 interface OnboardingContextValue {
@@ -124,7 +123,7 @@ function DemoAccountBanner() {
       className="bg-track px-4 py-2 text-center text-xs font-medium text-body"
     >
       데모 계정
-      <span className="font-normal">, 예시 데이터로 둘러보는 중이에요. {DEMO_PRIVACY_STORAGE} {DEMO_PRIVACY_DISPOSAL}</span>
+      <span className="font-normal">, 예시 데이터로 둘러보는 중이에요. 설문 결과, 보유 종목, 관심 종목과 메모는 이 브라우저에만 저장돼요.</span>
     </div>
   );
 }
