@@ -15,6 +15,11 @@ import numpy as np
 import pandas as pd
 from experiments.e0_safety import grade_rise_rates
 
+try:  # 선택 설치 Rust 확장(#534, experiments/native). 없으면 같은 계산을 pandas로 한다
+    import takealook_native
+except ImportError:
+    takealook_native = None
+
 GRADES = np.array(["down", "neutral", "up"])
 WINDOW = 60  # 거래일. 변동성과 반편차 모두
 MIN_CELL = 200  # 칸의 과거 표본이 이보다 적으면 범위를 내지 않는다
@@ -48,16 +53,38 @@ def add_cells(frame, risk, rule="G0", warn_top=0.2):
         warn=by_day.semi.rank(pct=True, method="first") > 1 - warn_top)
 
 
+def native_quantiles(frame, periods, min_cell, lookback_months):
+    """Rust 확장으로 달마다 칸별 (q10, q50, q90)을 구해 {달: 표}로 돌려준다. pandas 경로와 같은 규칙이다."""
+    end = periods.start_time
+    start = end - pd.DateOffset(months=lookback_months)
+    codes, cells = pd.MultiIndex.from_frame(frame[["grade", "vol_q"]]).factorize()
+    keep = codes >= 0  # groupby처럼 칸 값이 빈 행은 뺀다
+    def nanos(dates):  # NaT는 가장 작은 값이라 어느 창에도 안 든다
+        return np.asarray(dates, dtype="datetime64[ns]").view("int64")
+
+    month, cell, q10, q50, q90, _ = takealook_native.monthly_quantiles(
+        nanos(start), nanos(end), nanos(frame.return_date)[keep], codes[keep].astype("int64"),
+        frame.forward_return.to_numpy("float64")[keep], min_cell)
+    table = pd.DataFrame({"q10": q10, "q50": q50, "q90": q90}, index=cells[cell])
+    return {period: table[month == i] for i, period in enumerate(periods)}
+
+
 def monthly_ranges(frame, min_cell=MIN_CELL, lookback_months=LOOKBACK_MONTHS):
     """달마다, 그 달 1일 전 lookback_months개월 안에 return_date가 지난 행만으로 칸별 분위수를 정해 그 달 행에 붙인다."""
+    months = frame.Date.dt.to_period("M")
+    native = takealook_native and native_quantiles(frame, pd.PeriodIndex(months.unique()).sort_values(),
+                                                   min_cell, lookback_months)
     out = []
-    for month, part in frame.groupby(frame.Date.dt.to_period("M")):
-        start = month.start_time - pd.DateOffset(months=lookback_months)
-        past = frame.loc[frame.return_date.between(start, month.start_time, inclusive="left")].groupby(["grade", "vol_q"]).forward_return
-        if not past.ngroups:
-            continue
-        q = past.quantile([0.1, 0.5, 0.9]).unstack().set_axis(["q10", "q50", "q90"], axis=1)
-        q = q.loc[past.size() >= min_cell]
+    for month, part in frame.groupby(months):
+        if native:
+            q = native[month]  # 표본이 모자란 달은 빈 표라 아래 merge에서 행이 남지 않는다
+        else:
+            start = month.start_time - pd.DateOffset(months=lookback_months)
+            past = frame.loc[frame.return_date.between(start, month.start_time, inclusive="left")].groupby(["grade", "vol_q"]).forward_return
+            if not past.ngroups:
+                continue
+            q = past.quantile([0.1, 0.5, 0.9]).unstack().set_axis(["q10", "q50", "q90"], axis=1)
+            q = q.loc[past.size() >= min_cell]
         out.append(part.merge(q, left_on=["grade", "vol_q"], right_index=True, how="inner"))
     ranged = pd.concat(out)
     return ranged.assign(inside=ranged.forward_return.between(ranged.q10, ranged.q90),

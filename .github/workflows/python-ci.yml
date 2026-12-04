@@ -27,6 +27,7 @@ jobs:
       profiling: ${{ steps.filter.outputs.profiling }}
       chart: ${{ steps.filter.outputs.chart }}
       text: ${{ steps.filter.outputs.text }}
+      native: ${{ steps.filter.outputs.native }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -43,6 +44,11 @@ jobs:
               - 'backend/analysis/chart/**'
               - 'schema/**'
               - 'ruff.toml'
+              - '.github/workflows/python-ci.yml'
+            native: # 선택 설치 Rust 확장(#534). 바뀐 PR에서만 빌드해 Python 계산과 대조한다
+              - 'backend/analysis/chart/experiments/native/**'
+              - 'backend/analysis/chart/experiments/e0_range.py'
+              - 'backend/analysis/chart/experiments/tests/test_native_monthly_quantiles.py'
               - '.github/workflows/python-ci.yml'
             text:
               - 'backend/analysis/text/**'
@@ -109,6 +115,14 @@ jobs:
 
       - name: Lint active chart code
         run: ruff check backend/analysis/chart/
+
+      # 확장이 없으면 일치 테스트는 건너뛰므로, 확장 코드가 바뀐 PR에서는 빌드해서 실제로 대조한다
+      - name: Build Rust extension when it changed
+        if: matrix.environment == 'experiments' && needs.changes.outputs.native == 'true'
+        run: |
+          pip install "maturin>=1.16,<2"
+          pip install ./backend/analysis/chart/experiments/native
+          python -c "import takealook_native"
 
       - name: Test research pipeline and export
         if: matrix.environment == 'experiments'
