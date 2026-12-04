@@ -272,7 +272,6 @@ export function NewsSentimentPanel({
             >
               <div key={selectedSentimentPeriod} className={sentimentSwapped ? "swap-in" : undefined} style={{ width: `max(100%, ${chartPoints * SENTIMENT_POINT_PX}px)` }}>
                 <SentimentChart
-                  key={selectedSentimentPeriod}
                   days={chartDays}
                   connectLive={selectedSentimentPeriod === "day"}
                   live={chartLive}

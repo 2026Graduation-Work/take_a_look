@@ -32,3 +32,11 @@ def test_earliest_unfinished_year(tmp_path, monkeypatch, capsys):
     merged = next_chunk.chunk_config(2016, 2025).read_text()
     assert '"start_date": "2016-01-01"' in merged and '"end_date": "2025-12-31"' in merged
     assert "qlib_kospi_2016_2025" in merged
+
+
+def test_serving_check_survives_hung_gh(monkeypatch):
+    def hang(*args, **kwargs):
+        raise next_chunk.subprocess.TimeoutExpired("gh", 60)
+    monkeypatch.setattr(next_chunk.shutil, "which", lambda name: "/usr/bin/gh")
+    monkeypatch.setattr(next_chunk.subprocess, "run", hang)
+    assert next_chunk.serving_active() is None
