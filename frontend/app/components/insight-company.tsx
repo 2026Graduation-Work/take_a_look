@@ -37,9 +37,9 @@ export function FinancialPanel({ financial, marketAsOf, readingMetricKey }: { fi
         {groups.map(({ readingTarget, sections }) => {
           const earnings = readingTarget === "company-earnings";
           return (
-            <div key={readingTarget} data-reading-target={earnings ? readingTarget : undefined} className={earnings ? "grid grid-cols-2 items-start gap-4" : undefined}>
+            <div key={readingTarget} data-reading-target={earnings ? readingTarget : undefined} className={earnings ? "grid items-start gap-x-4 gap-y-6 sm:grid-cols-2 max-sm:[@media(max-height:48rem)]:[&.driver-active-element]:grid-cols-2 max-sm:[@media(max-height:48rem)]:[&.driver-active-element_details]:hidden" : undefined}>
               {sections.map(({ id, title, metrics }) => (
-                <section key={id} aria-labelledby={`financial-group-${id}`} className={`flex min-w-0 flex-col ${earnings ? "gap-0.5 sm:gap-2" : "gap-2"}`}>
+                <section key={id} aria-labelledby={`financial-group-${id}`} className="flex min-w-0 flex-col gap-2">
                   <h3 id={`financial-group-${id}`} data-reading-target={earnings ? undefined : readingTarget} className="m-0 text-lg font-semibold">{title}</h3>
                   <Conclusion>{financialConclusion(id, metrics)}</Conclusion>
                   <StatRow>

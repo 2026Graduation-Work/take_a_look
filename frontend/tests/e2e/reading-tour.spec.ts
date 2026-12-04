@@ -147,6 +147,16 @@ test("390px에서 매출과 이익 안내가 두 지표를 한 영역에 강조�
   await expect(highlight.getByText("영업이익률", { exact: true })).toBeInViewport();
   await expect(highlight.getByRole("button", { name: "매출 증가율 설명 보기" })).toBeInViewport();
   await expect(highlight.getByRole("heading", { name: "안정성", exact: true })).toHaveCount(0);
+  const profitability = highlight.getByRole("region", { name: "수익성" });
+  const growth = highlight.getByRole("region", { name: "성장성" });
+  await expect.poll(async () => {
+    const [first, second, bubble] = await Promise.all([
+      profitability.boundingBox(), growth.boundingBox(), message(page).boundingBox(),
+    ]);
+    if (!first || !second || !bubble) return false;
+    const separate = bubble.y >= second.y + second.height || bubble.y + bubble.height <= first.y;
+    return first.x === second.x && first.y + first.height < second.y && separate;
+  }).toBe(true);
 });
 
 test("첫 방문 안내 줄 없이 가이드로 언제든 다시 시작해요", async ({ page }) => {
