@@ -66,9 +66,9 @@ export const TERM_INFO = {
   debt_ratio: { label: "부채비율", tip: true,
     define: "빚이 자기 돈의 몇 %인지예요.",
     read: "높을수록 빚에 기대는 정도가 크다는 뜻이에요. 은행처럼 빚이 사업인 업종은 원래 높아요." },
-  revenue_growth: { label: "매출 증가율", tip: false,
-    define: "1년 전보다 매출이 늘어난 정도예요.",
-    read: "한 해 값은 크게 흔들릴 수 있어 몇 해 흐름을 함께 봐요." },
+  revenue_growth: { label: "매출 증가율", tip: true,
+    define: "지난해 같은 기간과 비교해 매출이 얼마나 늘거나 줄었는지예요.",
+    read: "몇 해를 함께 보면 한 해에만 생긴 변화를 구분할 수 있어요." },
   volatility: { label: "가격 흔들림", tip: true,
     define: "하루하루 가격이 오르내린 폭을 1년 기준으로 환산한 변동성이에요.",
     read: "높을수록 짧은 기간에 크게 오르거나 내릴 수 있어요." },
@@ -86,14 +86,6 @@ export const TERM_INFO = {
     read: "+면 판 것보다 많이 샀고, −면 많이 팔았어요. 거래량과 견줘 보면 크기를 알 수 있어요." },
 } as const satisfies Record<string, TermInfo>;
 export type TermKey = keyof typeof TERM_INFO;
-
-export function compareLine(value: number, median: number, basis: string, unit: string): string {
-  const level = Math.abs(value - median) <= Math.abs(median) * 0.1 ? "비슷해요" : value > median ? "높아요" : "낮아요";
-  const shown = median.toLocaleString("ko-KR", { maximumFractionDigits: 1 });
-  return level === "비슷해요"
-    ? `${basis} 중간값 ${shown}${unit}와 비슷해요.`
-    : `${basis} 중간값 ${shown}${unit}보다 ${level}.`;
-}
 
 export type RiskLevel = "낮음" | "보통" | "높음";
 
