@@ -100,8 +100,13 @@ test("로그인: 관심 종목·판단 메모가 Supabase에 저장되고 다시
     localStorage.removeItem("takealook.watchlist.v1");
     localStorage.removeItem("takealook.stock-notes.v1");
   });
+  // 계정 DB에는 코드만 있다. 예시 이름 목록에 없는 종목도 실제 종목 목록의 이름으로 보여야 한다
+  tables.watchlist.set("005935", { ...tables.watchlist.get("005930"), stock_code: "005935", display_order: 2 });
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "관심 종목" }).getByRole("link", { name: /삼성전자/ })).toBeVisible();
+  const watched = page.getByRole("region", { name: "관심 종목" });
+  await expect(watched.getByRole("link", { name: /^삼성전자 005930/ })).toBeVisible();
+  await expect(watched.getByRole("link", { name: /^삼성전자우 005935/ })).toBeVisible();
+  tables.watchlist.delete("005935");
   await page.goto("/stocks/005930");
   await page.getByRole("button", { name: "판단 메모 보기" }).click();
   await expect(page.getByText("DB에 남는 메모")).toBeVisible();

@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useMemo, useSyncExternalStore } from "react";
 import { assertOk, getSupabaseClient } from "./supabase";
+import { loadStockCatalog, type StockOption } from "./stock-catalog";
 import { STORAGE_KEYS } from "./storage-keys";
 import type { OnboardingState } from "./auth";
 
@@ -78,13 +79,11 @@ export async function syncMarks(mode: Mode, names: Record<string, string>): Prom
     client.from("stock_notes").select("stock_code,note,updated_at").eq("user_id", userId),
   ]);
   assertOk(watchResult.error, "관심 종목 조회");
-  write(
-    STORAGE_KEYS.watchlist,
-    ((watchResult.data ?? []) as { stock_code: string }[]).map(({ stock_code }) => ({
-      code: stock_code,
-      name: names[stock_code] ?? stock_code,
-    })),
-  );
+  const codes = ((watchResult.data ?? []) as { stock_code: string }[]).map(({ stock_code }) => stock_code);
+  // 계정에 저장된 건 코드뿐이라 실제 종목 목록에서 이름을 찾는다. 목록을 못 받으면 예시 이름, 그다음 코드
+  const catalog = codes.length ? await loadStockCatalog().catch(() => [] as StockOption[]) : [];
+  const named: Record<string, string> = { ...names, ...Object.fromEntries(catalog.map(({ code, name }) => [code, name])) };
+  write(STORAGE_KEYS.watchlist, codes.map((code) => ({ code, name: named[code] ?? code })));
   if (missingTable(noteResult.error)) return;
   assertOk(noteResult.error, "판단 메모 조회");
   write(
