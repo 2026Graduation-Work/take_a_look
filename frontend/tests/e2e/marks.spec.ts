@@ -102,10 +102,15 @@ test("로그인: 관심 종목·판단 메모가 Supabase에 저장되고 다시
   });
   // 계정 DB에는 코드만 있다. 예시 이름 목록에 없는 종목도 실제 종목 목록의 이름으로 보여야 한다
   tables.watchlist.set("005935", { ...tables.watchlist.get("005930"), stock_code: "005935", display_order: 2 });
+  const stockQueries: string[] = [];
+  page.on("request", (request) => { if (request.url().includes("/rest/v1/stocks?")) stockQueries.push(decodeURIComponent(request.url())); });
   await page.goto("/");
   const watched = page.getByRole("region", { name: "관심 종목" });
   await expect(watched.getByRole("link", { name: /^삼성전자 005930/ })).toBeVisible();
   await expect(watched.getByRole("link", { name: /^삼성전자우 005935/ })).toBeVisible();
+  // 전체 종목 목록 대신 관심 종목 코드만 묻는다
+  expect(stockQueries.some((url) => url.includes("code=in.(005930,005935)"))).toBe(true);
+  expect(stockQueries.some((url) => url.includes("is_active=eq.true"))).toBe(false);
   tables.watchlist.delete("005935");
   await page.goto("/stocks/005930");
   await page.getByRole("button", { name: "판단 메모 보기" }).click();
