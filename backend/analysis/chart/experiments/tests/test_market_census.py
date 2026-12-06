@@ -562,6 +562,49 @@ def test_uncoded_auction_before_price_capture_proves_only_identity(tmp_path, mon
     assert ledger.candidates == ledger.resolutions == ()
 
 
+@pytest.mark.parametrize("issuer,filings,raw,active,delisted,links", [
+    ("01042", {"2016-09-20": ("20160920000228",), "2016-09-22": ("20160922000267",)}, [
+        ("2016-09-22", "010420", "한솔PNS", "KOSPI", 0, 0, 0, 1690, 0, 0, 0, 27590997),
+        ("2016-09-23", "010420", "한솔PNS", "KOSPI", 1900, 2150, 1740, 1750, -150, 4906277, 9000116450, 20493012),
+    ], [], [("010420", "KR7010420008", "한솔PNS", "KOSPI", "주권", "1989/05/31", "2025/09/25", "보통주")],
+        {"20160922000267": ("010420", [["20160920000228", "68155", 1]])}),
+    ("00574", {"2017-04-06": ("20170406000662",), "2017-04-10": ("20170410000394", "20170410000434")}, [
+        ("2017-04-10", "005740", "크라운제과", "KOSPI", 0, 0, 0, 33200, 0, 0, 0, 14735240),
+        ("2017-04-11", "005740", "크라운해태홀딩스", "KOSPI", 17750, 23050, 16350, 23050, 5300, 1304466, 26956959850, 9725700),
+        ("2017-04-10", "005745", "크라운제우", "KOSPI", 0, 0, 0, 22300, 0, 0, 0, 910150),
+        ("2017-04-11", "005745", "크라운해태홀딩스우", "KOSPI", 15500, 20150, 12750, 20150, 4650, 643744, 11648366000, 600726),
+    ], [
+        ("005740", "KR7005740006", "크라운해태홀딩스보통주", "크라운해태홀딩스", "KOSPI", "주권", "1976/06/30", "보통주"),
+        ("005745", "KR7005741004", "크라운해태홀딩스1우선주", "크라운해태홀딩스우", "KOSPI", "주권", "1994/11/22", "구형우선주"),
+    ], [], {"20170410000394": ("005745", [["20170406000662", "68151", 4]]),
+            "20170410000434": ("005740", [["20170406000662", "68151", 3]])}),
+    ("01232", {"2017-05-08": ("20170508000140",), "2017-05-11": ("20170511000444",)}, [
+        ("2017-05-11", "012320", "경동가스", "KOSPI", 0, 0, 0, 72200, 0, 0, 0, 3484800),
+        ("2017-05-12", "012320", "경동인베스트", "KOSPI", 75700, 90900, 57500, 59600, -16100, 373703, 24610352400, 1912032),
+    ], [("012320", "KR7012320008", "경동인베스트보통주", "경동인베스트", "KOSPI", "주권", "1997/03/07", "보통주")], [],
+        {"20170511000444": ("012320", [["20170508000140", "68155", 1]])}),
+    ("00734", {"2017-11-24": ("20171124000405",), "2017-11-28": ("20171128000414",)}, [
+        ("2017-11-28", "007340", "동아타이어", "KOSPI", 0, 0, 0, 24400, 0, 0, 0, 23727020),
+        ("2017-11-29", "007340", "디티알오토모티브", "KOSPI", 39500, 40200, 34000, 36800, -2700, 296878, 10978638650, 9994005),
+    ], [("007340", "KR7007340003", "디엔오토모티브보통주", "DN오토모티브", "KOSPI", "주권", "1988/09/24", "보통주")], [],
+        {"20171128000414": ("007340", [["20171124000405", "68151", 1]])}),
+])
+def test_uncoded_split_auction_on_resumption_day_closes_its_structural_window(
+    tmp_path, monkeypatch, issuer, filings, raw, active, delisted, links,
+):
+    # The auction names no code, so its witness match comes after the first pass; that pass must not
+    # already count it as a structural notice outside the price windows.
+    use_archived_kind_bodies(monkeypatch, filings, issuer=issuer, submitter="유가증권시장본부")
+    snapshot, notices = freeze_kind_case(tmp_path, raw, active=active, delisted=delisted)
+    assert not [row for row in snapshot.coverage["failures"]
+                if row["FailedCheck"] == "structural_security_outside_windows"]
+    assert {accession: notices.loc[accession, "Code"] for accession in links} == {
+        accession: code for accession, (code, _) in links.items()}
+    assert snapshot.coverage["kind_auction_identity_links"] == [
+        {"Auction": [accession, "99332", 1], "Witnesses": witnesses}
+        for accession, (_, witnesses) in sorted(links.items())]
+
+
 def test_uncoded_new_listing_auction_uses_the_exact_preferred_section(tmp_path, monkeypatch):
     auction, listing = "20230130000673", "20230127000869"
     use_archived_kind_bodies(monkeypatch, {"2023-01-27": (listing,), "2023-01-30": (auction,)},

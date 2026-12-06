@@ -1848,5 +1848,122 @@
     "final": true,
     "url": "https://kind.krx.co.kr/external/2021/08/23/000265/20210823000946/68154.htm",
     "archive_receipt": "9e2a453b8787f175cedf840accf663c28ad9f813ccb45940949a0f75ad9f00dd"
+  },
+  "20160922000267": {
+    "form": "99332",
+    "title": "회사분할로 인한 변경상장 기준가격결정방법 안내",
+    "company": "한솔피엔에스",
+    "body_url": "https://kind.krx.co.kr/external/2016/09/22/000267/20160922000697/99332.htm",
+    "charset": "utf-8",
+    "sha256": "199810cf8807076dc1f8762c86cfe4185b63fa58b5a931adcacbaf6a5fc8ef2c",
+    "document_no": "20160922000697",
+    "family": [
+      "20160922000697"
+    ],
+    "final": true
+  },
+  "20160920000228": {
+    "form": "68155",
+    "title": "변경상장(회사분할(존속))",
+    "company": "한솔피엔에스",
+    "body_url": "https://kind.krx.co.kr/external/2016/09/20/000228/20160920000461/68155.htm",
+    "charset": "utf-8",
+    "sha256": "18e71b63d5c8702c3b74eb5abad123196ea6de53ddfff0331946b6963ab47ec4",
+    "document_no": "20160920000461",
+    "family": [
+      "20160920000461"
+    ],
+    "final": true
+  },
+  "20170410000394": {
+    "form": "99332",
+    "title": "회사분할로 인한 변경상장 기준가격결정방법 안내(분할존속법인, 1우선주)",
+    "company": "크라운해태홀딩스",
+    "body_url": "https://kind.krx.co.kr/external/2017/04/10/000394/20170410000915/99332.htm",
+    "charset": "utf-8",
+    "sha256": "f1d1daafc8bcceb5bcb9efb01ff8574e2d5ff0f4221ed1b2329fa8292d2a2ce8",
+    "document_no": "20170410000915",
+    "family": [
+      "20170410000915"
+    ],
+    "final": true
+  },
+  "20170410000434": {
+    "form": "99332",
+    "title": "회사분할로 인한 변경상장 기준가격결정방법 안내(분할존속법인)",
+    "company": "크라운해태홀딩스",
+    "body_url": "https://kind.krx.co.kr/external/2017/04/10/000434/20170410000910/99332.htm",
+    "charset": "utf-8",
+    "sha256": "e2065e11b61a55cf549217c6080f98385cce0d2a498ae122749b5b3cd9b1139c",
+    "document_no": "20170410000910",
+    "family": [
+      "20170410000910"
+    ],
+    "final": true
+  },
+  "20170406000662": {
+    "form": "68151",
+    "title": "상장안내(상호변경 및 회사분할(존속))",
+    "company": "크라운해태홀딩스",
+    "body_url": "https://kind.krx.co.kr/external/2017/04/06/000662/20170406001569/68151.htm",
+    "charset": "utf-8",
+    "sha256": "859c78e12b446954aa001dc7d5f0ffe6ff1af2fb62d666cfd6c3f7c617cfeb4e",
+    "document_no": "20170406001569",
+    "family": [
+      "20170406001569"
+    ],
+    "final": true
+  },
+  "20170511000444": {
+    "form": "99332",
+    "title": "회사분할로 인한 변경상장 기준가격결정방법 안내(분할존속법인)",
+    "company": "경동인베스트",
+    "body_url": "https://kind.krx.co.kr/external/2017/05/11/000444/20170511000938/99332.htm",
+    "charset": "utf-8",
+    "sha256": "027ac8d80fb8782e9272ec7b4c57d87e5c8bfd12123bb0e0fa5b57cda3d66570",
+    "document_no": "20170511000938",
+    "family": [
+      "20170511000938"
+    ],
+    "final": true
+  },
+  "20170508000140": {
+    "form": "68155",
+    "title": "변경상장(회사분할(존속))",
+    "company": "경동인베스트",
+    "body_url": "https://kind.krx.co.kr/external/2017/05/08/000140/20170508000424/68155.htm",
+    "charset": "utf-8",
+    "sha256": "e26e804032b0dd38664007ef8a7a05142cffd89a411c0dd809e686eec35527e2",
+    "document_no": "20170508000424",
+    "family": [
+      "20170508000424"
+    ],
+    "final": true
+  },
+  "20171128000414": {
+    "form": "99332",
+    "title": "회사분할로 인한 변경상장 기준가격결정방법 안내(분할존속법인)",
+    "company": "DN오토모티브",
+    "body_url": "https://kind.krx.co.kr/external/2017/11/28/000414/20171128000852/99332.htm",
+    "charset": "utf-8",
+    "sha256": "e6f64a15b07c0958a3e3b1b17dc9ffe0fd500fdd80cef9f2904c36a225fdd767",
+    "document_no": "20171128000852",
+    "family": [
+      "20171128000852"
+    ],
+    "final": true
+  },
+  "20171124000405": {
+    "form": "68151",
+    "title": "상장안내(회사분할(존속) 및 상호변경)",
+    "company": "DN오토모티브",
+    "body_url": "https://kind.krx.co.kr/external/2017/11/24/000405/20171124001043/68151.htm",
+    "charset": "utf-8",
+    "sha256": "6cca2192eb1ed7a1316886009f12313127b3235629c3f724f0a0dcbcdb9059c8",
+    "document_no": "20171124001043",
+    "family": [
+      "20171124001043"
+    ],
+    "final": true
   }
 }

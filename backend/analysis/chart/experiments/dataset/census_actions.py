@@ -452,7 +452,7 @@ def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys
             require(form == "68155" and body.final, "KIND notice lacks verified listing sections")
             nonstock.append({"AcptNo": filing.accession, "DocNo": body.document_no, "FormId": form,
                              "Evidence": [asdict(ref) for ref in (filing.evidence, *acquired)]})
-        matched = []
+        matched, pended = [], False
         securities = identity_by_company[issuer] if issuer else identity_universe
         for facts in sections:
             if (complete_identity and body.final and issuer and issuer not in unresolved_issuers
@@ -479,6 +479,7 @@ def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys
                 if not can_join_auction_identity(form, facts, body.final):
                     raise
                 pending_auctions.append((filing, form, facts, body, acquired, securities, structural, keys, affected, exc))
+                pended = True
                 continue
             if notice.security not in keys:
                 if outside_merger_source:
@@ -486,12 +487,15 @@ def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys
                 continue
             parsed[notice.security].append(notice)
             matched.append(notice)
-        if structural and sections and not matched:
-            failed(filing, structural, keys, affected, (filing.evidence, *acquired),
-                   NoticeError("structural_security_outside_windows",
-                               "Official structural sections identify no security in these price windows"),
-                   form=form, body=body)
+        if structural and sections and not matched and not pended:
+            outside_windows(filing, keys, affected, acquired, form, body)
         verified[filing.accession] = matched
+
+    def outside_windows(filing, keys, affected, acquired, form, body):
+        failed(filing, True, keys, affected, (filing.evidence, *acquired),
+               NoticeError("structural_security_outside_windows",
+                           "Official structural sections identify no security in these price windows"),
+               form=form, body=body)
 
     def bind_final(filing, form, body, acquired, issuer, keys, structural, affected):
         accession = filing.accession
@@ -628,6 +632,8 @@ def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys
                    supplemental_only=supplemental_only)
 
     listings = auction_listing_index(notice for rows in parsed.values() for notice in rows)
+    # An uncoded auction is matched only after witnesses are known, so its structural check waits until then.
+    unmatched_structural = {}
     for filing, form, facts, body, acquired, securities, structural, keys, affected, initial_error in pending_auctions:
         witness = auction_identity_witness(form, facts, filing.company_id, body.final,
                                            listings.get((filing.company_id, facts.effective), ()))
@@ -637,11 +643,17 @@ def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys
             notice = match_notice(filing, form, facts, body, acquired, securities, identity_witness=witness,
                                   identity_universe=securities)
             if notice.security not in keys:
+                if structural:
+                    unmatched_structural.setdefault(filing.accession, (filing, keys, affected, acquired, form, body))
                 continue
             parsed[notice.security].append(notice)
             verified[filing.accession].append(notice)
         except DisclosureError as exc:
+            unmatched_structural[filing.accession] = None
             failed(filing, structural, keys, affected, (filing.evidence, *acquired), exc, form=form, body=body)
+    for accession, args in unmatched_structural.items():
+        if args and not verified[accession]:
+            outside_windows(*args)
 
     for filing, structural, keys, affected, original_refs, target_refs, family, form, body, refs, supplemental_only in pending_families:
         try:
