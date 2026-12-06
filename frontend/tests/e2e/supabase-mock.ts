@@ -85,7 +85,17 @@ export async function mockSupabaseAuth(
       if (table === "users" && method === "GET") {
         return json(route, profile && current ? [{ id: `app-${current.id}`, display_name: "테스터" }] : []);
       }
-      if (table === "ips_profiles" && method === "GET") return json(route, profile ? [{ profile_payload: profile }] : []);
+      if (table === "ips_profiles" && method === "GET") {
+        // 실제 DB처럼 저장 때 채우는 열(save-profile.ts)을 함께 돌려준다. surveyed_at은 NOT NULL
+        const payload = profile as { timestamp: string; investor_profile: { profile_type: string }; style_axes: unknown } | undefined;
+        return json(route, payload ? [{
+          surveyed_at: payload.timestamp,
+          profile_type: payload.investor_profile.profile_type,
+          max_risk_tier: payload.investor_profile.profile_type === "stable" ? 4 : 2,
+          style_axes: payload.style_axes,
+          profile_payload: payload,
+        }] : []);
+      }
       if (table === "stocks" && method === "GET") return json(route, [{ code: "005935", name: "삼성전자우" }, { code: "000660", name: "SK하이닉스" }]);
       // 0006 마이그레이션 적용 전 DB: PostgREST가 모르는 테이블
       if (table === "stock_notes" && notesTableMissing) {
