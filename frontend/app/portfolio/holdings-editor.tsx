@@ -167,16 +167,13 @@ function AccountHoldingsEditor({
         )}
 
         <div className="flex flex-col items-stretch gap-2 px-1 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
-          {dirty ? (
+          {/* 저장 위치는 계정이면 당연하고 데모면 위 데모 안내 띠가 이미 알려서 따로 적지 않는다(12/06 사용자 피드백) */}
+          {dirty && (
             <span className="flex items-center gap-2 text-xs text-body sm:mr-auto">
               저장하지 않은 변경이 있어요
               <button type="button" onClick={() => { setRows(baseline); setFormVersion((value) => value + 1); }} className="btn-text min-h-11 text-xs">
                 되돌리기
               </button>
-            </span>
-          ) : (
-            <span className="text-xs text-muted sm:mr-auto">
-              {supabaseMode ? "내 계정에 저장돼요." : "데모 계정이라 이 브라우저에만 저장돼요."}
             </span>
           )}
           {status === "saved" && (
