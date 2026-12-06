@@ -3,10 +3,32 @@
 import numpy as np
 import pandas as pd
 
-LABEL_VERSION = 3
+LABEL_VERSION = 4
+# A barrier computed as close × (1 + m × σ) carries float rounding (100 × 1.1 = 110.00000000000001).
+# Count prices within the relative tolerance as touches because barriers are not rounded to ticks.
+BARRIER_RTOL = 1e-9
+
+
+def reached_up(price, line):
+    return price >= line * (1 - BARRIER_RTOL)
+
+
+def reached_down(price, line):
+    return price <= line * (1 + BARRIER_RTOL)
 
 
 def barrier_labels(df, horizon, *, up_mult=None, down_mult=None, tp=None, sl=None):
+    keys = [key for key in ("Code", "SegmentId") if key in df]
+    if "SegmentId" not in keys or df.empty:
+        return _barrier_labels(df, horizon, up_mult=up_mult, down_mult=down_mult, tp=tp, sl=sl)
+    result = np.full(len(df), np.nan)
+    for positions in df.groupby(keys, sort=False, observed=True).indices.values():
+        result[positions] = _barrier_labels(df.iloc[positions], horizon, up_mult=up_mult,
+                                            down_mult=down_mult, tp=tp, sl=sl)
+    return pd.Series(result, index=df.index)
+
+
+def _barrier_labels(df, horizon, *, up_mult, down_mult, tp, sl):
     if not isinstance(horizon, int) or isinstance(horizon, bool) or horizon < 1:
         raise ValueError("horizon must be positive integer")
     dynamic = up_mult is not None
@@ -29,8 +51,8 @@ def barrier_labels(df, horizon, *, up_mult=None, down_mult=None, tp=None, sl=Non
         active = ~halt[distance:] & (passed <= horizon)
         finite = np.isfinite(high[distance:]) & np.isfinite(close[distance:])
         valid_path[:-distance] &= ~active | finite
-        first_up = active & finite & (high[distance:] >= up[:-distance])
-        first_down = active & finite & (close[distance:] <= down[:-distance])
+        first_up = active & finite & reached_up(high[distance:], up[:-distance])
+        first_down = active & finite & reached_down(close[distance:], down[:-distance])
         hit_up[:-distance] = np.minimum(hit_up[:-distance], np.where(first_up, passed, np.inf))
         hit_down[:-distance] = np.minimum(
             hit_down[:-distance], np.where(first_down, passed, np.inf)

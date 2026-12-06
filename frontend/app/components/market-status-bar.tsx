@@ -6,20 +6,20 @@ import { loadLatestMarketStatus, staleLabel } from "@/lib/market-status";
 import MarketDetail from "./market-detail";
 import type { MarketIndexQuote, MarketStatus } from "@/lib/types";
 
-const SHOWN = new Set(["KOSPI", "KOSDAQ", "KOSPI200"]);
+const SHOWN = new Set(["KOSPI", "KOSDAQ"]);
 
 function formatValue(quote: MarketIndexQuote): string {
   return quote.value.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function Quote({ quote }: { quote: MarketIndexQuote }) {
-  const { color, arrow } = changeMeta(quote.changePercent, 2);
+  const { color } = changeMeta(quote.changePercent, 2);
   return (
-    <span className="contents sm:flex sm:flex-none sm:items-baseline sm:gap-2 sm:whitespace-nowrap">
+    <span className="inline-flex flex-none items-baseline gap-1 whitespace-nowrap sm:gap-2">
       <span className="text-xs text-muted">{quote.label}</span>
-      <span className="justify-self-end text-sm font-medium tabular-nums">{formatValue(quote)}</span>
+      <span className="text-sm font-medium tabular-nums">{formatValue(quote)}</span>
       <span className="text-xs tabular-nums" style={{ color }}>
-        {arrow && `${arrow} `}{formatSignedPercent(quote.changePercent, 2)}
+        {formatSignedPercent(quote.changePercent, 2)}
       </span>
     </span>
   );
@@ -61,17 +61,18 @@ export default function MarketStatusBar({ status: snapshot }: { status: MarketSt
   const quotes = status.indexQuotes.filter(({ symbol }) => SHOWN.has(symbol));
   const date = status.date.replaceAll("-", ".");
 
+  // 헤더 유리와 한 층으로 보이게 반투명 흰 면(v1.1.0). 지수가 먼저, 흔들림과 거래는 오른쪽 끝, 기준일은 ⓘ 안(10/20, 11/27 사용자 피드백)
   return (
-    <section aria-label="시장 브리핑" className="border-t border-line/60 bg-white/70 shadow-[0_1px_0_rgb(0_0_0/0.06)]">
-      <div className="mx-auto flex min-h-10 w-full max-w-[1200px] flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2 sm:px-6 lg:px-8">
+    <section aria-label="시장 브리핑" className="glass-bar border-t border-white/60">
+      <div className="page flex min-h-11 flex-wrap items-center gap-x-5 gap-y-1 py-2">
         {quotes.length > 0 ? (
-          <div className="grid grid-cols-[repeat(3,max-content)] items-baseline gap-x-3 gap-y-1 sm:flex sm:flex-wrap sm:gap-x-5">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             {quotes.map((quote) => <Quote key={quote.symbol} quote={quote} />)}
           </div>
         ) : (
           <span className="text-xs text-muted">지수 데이터가 아직 없어요.</span>
         )}
-        {stale && <strong className="flex-none text-xs font-medium text-ink">{stale}</strong>}
+        {stale && <strong className="flex-none text-xs font-semibold text-ink">{stale}</strong>}
         {real ? (
           <MarketDetail
             label={
@@ -84,16 +85,16 @@ export default function MarketStatusBar({ status: snapshot }: { status: MarketSt
             }
           >
             <p className="m-0">
-              흔들림: KOSPI 최근 20거래일 가격 흔들림이 지난 1년 중 아래에서 {status.volatilityScore}% 위치예요.
+              KOSPI 최근 20거래일 가격 흔들림이 지난 1년 중 아래에서 {status.volatilityScore}% 위치예요.
             </p>
-            <p className="m-0 mt-1">거래: 최근 20거래일 평균 거래대금이 지난 1년 중 아래에서 {status.volumeScore}% 위치예요.</p>
+            <p className="m-0 mt-1">최근 20거래일 평균 거래대금이 지난 1년 중 아래에서 {status.volumeScore}% 위치예요.</p>
             <p className="m-0 mt-2 text-muted">{meta.comment}.</p>
-            <p className="m-0 mt-2 text-muted tabular-nums">{date} 기준</p>
+            {/* 연도까지 보인다: 스냅샷이 오래되면 "12.30"만으로는 오늘 값처럼 읽힌다 */}
+            <p className="m-0 mt-2 text-muted tabular-nums">시세 {date} 종가 기준, 실시간 아님</p>
           </MarketDetail>
         ) : (
-          <span className="flex-none whitespace-nowrap text-xs text-muted lg:ml-auto">{meta.comment}</span>
+          <span className="flex-none text-xs text-muted tabular-nums lg:ml-auto">예시 데이터, {date} 기준</span>
         )}
-        {!real && <span className="flex-none text-2xs text-muted tabular-nums">예시 데이터, {date} 기준</span>}
       </div>
     </section>
   );

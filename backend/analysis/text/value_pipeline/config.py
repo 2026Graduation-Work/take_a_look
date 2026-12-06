@@ -25,10 +25,6 @@ class Settings:
     gemini_api_key: str | None = field(default_factory=lambda: os.getenv("GEMINI_API_KEY"))
     dart_api_key: str | None = field(default_factory=lambda: os.getenv("DART_API_KEY"))
     newsapi_ai_key: str | None = field(default_factory=lambda: os.getenv("NEWSAPI_AI_KEY"))
-    naver_client_id: str | None = field(default_factory=lambda: os.getenv("NAVER_CLIENT_ID"))
-    naver_client_secret: str | None = field(
-        default_factory=lambda: os.getenv("NAVER_CLIENT_SECRET")
-    )
 
     # Gemini 무료 티어 권장 모델 (1M 컨텍스트, JSON 모드, 한국어 우수)
     gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-2.5-flash"))
@@ -77,9 +73,6 @@ class Settings:
     def has_newsapi_ai(self) -> bool:
         return bool(self.newsapi_ai_key)
 
-    @property
-    def has_naver(self) -> bool:
-        return bool(self.naver_client_id and self.naver_client_secret)
 
 
 SETTINGS = Settings()

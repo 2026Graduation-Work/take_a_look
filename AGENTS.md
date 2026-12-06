@@ -20,6 +20,8 @@
 - 커밋·PR 전 변경 블록을 로컬에서 검증한다. Python은 해당 블록에서 `ruff check .`와 `pytest`, 웹은 `frontend/`에서 `pnpm build`를 실행한다.
 - [schema/](schema/)는 블록 간 계약의 정본이며 동결 상태다. 전원 합의 후 변경하고 [프론트 타입](frontend/lib/types.ts)을 함께 맞춘다. Supabase 스키마도 프론트가 직접 조회하는 계약이다.
 - [설문 문항과 TypeScript 채점](frontend/lib/profiling/)은 한 벌로 관리한다. 변경 시 골든·속성 테스트와 [Python 계약 검사](backend/profiling/survey/test_question_bank.py)를 통과시킨다.
+- CLI 입력과 외부 응답, 저장된 산출물을 읽는 경계에서 데이터 무결성과 호환성을 검증한다. 검증을 통과한 데이터는 내부 단계마다 다시 검사하지 않는다. [데이터 검증과 재사용](docs/CONTRIBUTING.md#데이터-검증과-재사용)을 따른다.
+- 새 거부 조건이 막으려는 잘못된 결과나 데이터 손실을 구체적으로 적는다. 문제 입력을 거부하고 조건이 비슷한 정상 입력을 수용하는지 기존 테스트 모음에서 검증한다.
 
 ## 운영과 안전
 
@@ -35,7 +37,7 @@
 
 | 변경 대상 | 먼저 볼 곳 |
 |---|---|
-| 화면·문구·브랜드 | [화면 규칙](frontend/DESIGN.md) · [브랜드 텍스트](frontend/lib/brand.ts) · [로고](docs/brand/README.md) |
+| 화면·문구·브랜드 | [화면 규칙](frontend/DESIGN.md) · [UX 라이팅](frontend/UX_WRITING.md) · [브랜드 텍스트](frontend/lib/brand.ts) · [로고](docs/brand/README.md) |
 | 설문·점수 | [프로파일링](backend/profiling/README.md) · [문항](frontend/lib/profiling/style-questions.json) · [채점](frontend/lib/profiling/style-scoring.ts) · [골든 케이스](frontend/lib/profiling/style-golden-cases.json) |
 | 차트 서빙·종목 위험 태그 | [서빙 운영](backend/analysis/chart/serving/OPERATIONS.md) · [종목 마스터 규칙](docs/stock-master-rules.md) |
 | 뉴스·재무·가치투자 출력 | [텍스트 블록](backend/analysis/text/README.md) · [가치투자 출력 검증](backend/analysis/text/VALUE_PIPELINE_VALIDATION.md). 데이터셋에 넣기 전에 검증 절차를 읽는다. |

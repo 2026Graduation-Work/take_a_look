@@ -1,6 +1,7 @@
 "use client";
 
 import { BusyLabel } from "@/app/components/waiting";
+import { Bone } from "@/app/components/skeleton";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import DisclaimerFooter from "../components/disclaimer-footer";
@@ -149,7 +150,11 @@ function AccountHoldingsEditor({
             {loadError ? <>
               <p role="alert" className="m-0 text-sm text-danger">{loadError}</p>
               <button type="button" className="btn-secondary self-end" onClick={() => { setLoadError(""); setReload((value) => value + 1); }}>다시 불러오기</button>
-            </> : <p role="status" className="m-0 text-sm text-body">저장된 보유 종목을 불러오는 중이에요.</p>}
+            </> : <>
+              {/* 모양이 정해진 목록이라 글자 대신 자리 표시로 기다림을 덜 길게 느끼게 한다 */}
+              <p role="status" className="sr-only">저장된 보유 종목을 불러오는 중이에요.</p>
+              {[0, 1, 2].map((row) => <Bone key={row} className="h-12" />)}
+            </>}
           </div>
         ) : (
           <HoldingsForm key={formVersion} rows={rows} onRowsChange={changeRows} catalog={catalog} supabaseMode={supabaseMode} closes={closes} />

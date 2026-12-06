@@ -4,10 +4,7 @@ import { FEW_ARTICLES } from "../copy-glossary.ts";
 import { gainRatio } from "../holdings-rules.ts";
 import { getSupabaseClient } from "../supabase.ts";
 import type { DataProvenance, PortfolioHolding, RiskGrade, StockDetail } from "../types";
-import {
-  CONTRIBUTION_FIXTURE,
-  businessDaysEndingAt,
-} from "./fixtures.ts";
+import { CONTRIBUTION_FIXTURE } from "./fixtures.ts";
 import HYUNDAI_SENTIMENT from "./sentiment-005380.json" with { type: "json" };
 import KAKAO_SENTIMENT from "./sentiment-035720.json" with { type: "json" };
 import CELLTRION_SENTIMENT from "./sentiment-068270.json" with { type: "json" };
@@ -390,29 +387,6 @@ export function sentimentDaysIncludingLive(insights: StockInsights): SentimentDa
 export function combinedProvenance(...inputs: DataProvenance[]): DataProvenance {
   return inputs.every(({ kind }) => kind === "real") ? inputs[0] : FIXTURE;
 }
-
-export interface Period {
-  start: string; // YYYY-MM-DD
-  end: string;
-}
-
-export function pricePeriod(detail: StockDetail): Period | null {
-  const count = detail.priceHistory?.length ?? 0;
-  if (count < 2) return null;
-  if (detail.priceDates?.length === count) {
-    return { start: detail.priceDates[0], end: detail.priceDates[count - 1] };
-  }
-  const dates = businessDaysEndingAt(detail.asOf, count);
-  return { start: dates[0], end: dates[dates.length - 1] };
-}
-
-export function sentimentPeriod(sentiment: SentimentSeries): Period | null {
-  const { days } = sentiment;
-  return days.length ? { start: days[0].date, end: days[days.length - 1].date } : null;
-}
-
-export const periodsOverlap = (left: Period, right: Period) =>
-  left.start <= right.end && right.start <= left.end;
 
 export interface RiskSnapshot {
   volatilityAnnual: number; // 1년, 일간 로그수익률 표준편차 × √252(종목 마스터, 위험 등급과 같은 계산)

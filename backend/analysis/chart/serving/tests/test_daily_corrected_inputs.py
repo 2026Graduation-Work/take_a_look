@@ -5,6 +5,11 @@ from serving.internal import flows, pipeline
 from serving.internal.features import build_feature_frame
 from serving.internal.prices import PriceBasisError, attach_actual_vwap, merge_price_history
 from serving.internal.storage import PRICE_COLUMNS, SupabaseStore
+from shared.io import canonical_hash
+from shared.settings import serving_contract
+
+GOLDEN_SHA256 = "b" * 64
+PACK = {"processing_contract": {"sha256": "c" * 64}}
 
 
 def test_uniform_raw_ohlc_and_outside_range_vwap():
@@ -54,7 +59,7 @@ def test_daily_cache_and_query_failure_are_separate(monkeypatch, tmp_path):
     assert pd.isna(merged.Institution_BuyAmount.iloc[0])
 
 
-@pytest.mark.parametrize("archive_mode", ["full_raw", "paired_features", "missing_features"])
+@pytest.mark.parametrize("archive_mode", ["full_raw", "paired_features", "legacy_features", "missing_features"])
 def test_replay_uses_archive_without_network(monkeypatch, archive_mode):
     dates = pd.bdate_range("2024-01-02", periods=75)
     raw = pd.DataFrame({"Date": dates, "Code": "005930", "Open": np.arange(75)+100.,
@@ -72,10 +77,16 @@ def test_replay_uses_archive_without_network(monkeypatch, archive_mode):
             saved.attrs["input_sha256"] = "a" * 64
             return saved
         def load_features(self, code, day, builder, digest):
-            from shared.settings import processing_contract
-            assert builder == pipeline.BUILDER_ID + "_" + processing_contract()["sha256"][:16]
+            key = canonical_hash({**serving_contract(), "golden_sha256": GOLDEN_SHA256})
             assert digest == "a" * 64
-            return None if archive_mode == "missing_features" else build_feature_frame(raw, set(dates.date)).tail(1)
+            if builder == pipeline.BUILDER_ID + "_" + key[:16]:
+                if archive_mode != "paired_features":
+                    return None
+            else:
+                assert builder == pipeline.BUILDER_ID + "_" + PACK["processing_contract"]["sha256"][:16]
+                if archive_mode != "legacy_features":
+                    return None
+            return build_feature_frame(raw, set(dates.date)).tail(1)
         def upload_features(self, *args):
             pytest.fail("Replay wrote feature archive")
         def upload_feature_panel(self, *args):
@@ -84,9 +95,9 @@ def test_replay_uses_archive_without_network(monkeypatch, archive_mode):
     monkeypatch.setattr(pipeline, "collect_flows", lambda *args: pytest.fail("Replay fetched flows"))
     if archive_mode == "missing_features":
         with pytest.raises(ValueError, match="Archived compatible feature input absent"):
-            pipeline.collect(dates[-1].date().isoformat(), Store(), replay=True)
+            pipeline.collect(dates[-1].date().isoformat(), Store(), pack=PACK, golden_sha256=GOLDEN_SHA256, replay=True)
     else:
-        result = pipeline.collect(dates[-1].date().isoformat(), Store(), replay=True)
+        result = pipeline.collect(dates[-1].date().isoformat(), Store(), pack=PACK, golden_sha256=GOLDEN_SHA256, replay=True)
         assert list(result[1]) == ["005930"]
 
 
@@ -129,12 +140,13 @@ def test_live_collect_joins_recent_flows_and_archives_history(monkeypatch, provi
         requests.append(start)
         return raw.copy()
     monkeypatch.setattr(pipeline, "_retry_fetch", fetch)
-    result = pipeline.collect(dates[-1].date().isoformat(), Store())
+    result = pipeline.collect(dates[-1].date().isoformat(), Store(), pack=PACK, golden_sha256=GOLDEN_SHA256)
     assert result[2] == ({"000660": "price_source_unavailable"} if provider_failure else {})
     assert requests == [dates[0].date().isoformat() if recently_listed else "2016-01-01"]
     assert result[1]["005930"][1]["flow_foreign_20"] == pytest.approx(.1)
     assert result[-1]["complete_current_rows"] == 1
     assert pd.isna(archived[0].Foreign_BuyAmount.iloc[0])
+    assert archived[0].attrs[pipeline.VERIFIED_PRICE_FROM] == dates[0].date().isoformat()
 
 
 def test_flow_missing_only_blocks_model_that_requires_it(monkeypatch):
@@ -160,17 +172,29 @@ def test_flow_missing_only_blocks_model_that_requires_it(monkeypatch):
         calls.append(len(frame))
         return [({"up": .4, "down": .3, "neutral": .3}, [], "a"*64, 0.)]
     monkeypatch.setattr(pipeline, "infer_batch", infer)
-    monkeypatch.setattr(pipeline, "build_snapshot", lambda **kwargs: {"inference": kwargs["inference"]})
-    monkeypatch.setattr(pipeline, "unavailable_snapshot", lambda **kwargs: {"inference": {"status": "unavailable", "reason": kwargs["reason"]}})
-    monkeypatch.setattr(pipeline, "price_snapshot", lambda *args: {"status": "available", "source": "test", "history": []})
+    monkeypatch.setattr(pipeline, "build_snapshot", lambda **kwargs: {
+        "inference": kwargs["inference"], "prices": kwargs["prices"]})
+    monkeypatch.setattr(pipeline, "unavailable_snapshot", lambda **kwargs: {
+        "inference": {"status": "unavailable", "reason": kwargs["reason"]}, "prices": kwargs["prices"]})
     row = {"Close": 100., "Sigma": .02, "flow_foreign_20": np.nan}
-    batch, snapshots = pipeline.build_batch("2024-01-02", pack, {5: ("h5", "s5"), 20: ("h20", "s20")},
-        pd.DataFrame({"Code": ["005930"], "Name": ["삼성전자"]}),
-        {"005930": (pd.DataFrame(), row, pd.DataFrame())}, {}, {"005930": "c"*64})
+    days = pd.bdate_range(end="2024-01-02", periods=61)
+    source = pd.DataFrame({"Date": days, "Close": np.arange(61) + 100., "Volume": 100.})
+    digest = "c"*64
+    prices = pipeline.price_snapshot(source, "2024-01-02", days, digest)
+    universe = pd.DataFrame({"Code": ["005930"], "Name": ["삼성전자"]})
+    paths = {5: ("h5", "s5"), 20: ("h20", "s20")}
+    batch, snapshots = pipeline.build_batch("2024-01-02", pack, paths, universe,
+        {"005930": (prices, row, pd.DataFrame())}, {}, {"005930": digest})
     assert calls == [1]
     assert snapshots[0]["inference"]["reason"] == "flow_window_incomplete"
     assert snapshots[1]["inference"]["status"] == "available"
     assert batch["result"]["unavailable_count"] == 1
+    assert snapshots[0]["prices"] == snapshots[1]["prices"] == prices
+    assert len(prices["history"]) == 60 and "event_basis" in prices
+    legacy = {key: value for key, value in prices.items() if key != "event_basis"}
+    replay, _ = pipeline.build_batch("2024-01-02", pack, paths, universe,
+        {"005930": (legacy, row, pd.DataFrame())}, {}, {"005930": digest})
+    assert batch["id"] != replay["id"]
 
 
 def test_kospi_preferred_alphanumeric_code_is_supported(monkeypatch, verified_listing_provider):
@@ -187,7 +211,6 @@ def test_kospi_preferred_alphanumeric_code_is_supported(monkeypatch, verified_li
                           index=pd.to_datetime(["2026-10-06"]))
     monkeypatch.setattr(stock, "get_market_ohlcv_by_date", lambda *args, **kwargs: source.copy())
     from shared.data import providers
-    monkeypatch.setattr(providers.fdr, "DataReader", lambda *_: pd.DataFrame())
     monkeypatch.setattr(providers.time, "sleep", lambda *_: None)
     assert fetch_prices("00088K", "2026-10-06", "2026-10-06").Close.iloc[0] == 100
 
@@ -234,6 +257,7 @@ def test_source_revision_merges_recent_rows_without_full_refetch(monkeypatch, ch
                            "Low": values[:-1]-1, "Close": values[:-1], "Volume": 10.,
                            "VWAP": values[:-1], "RawClose": values[:-1], "RawVolume": 10., "Amount": 1000.,
                            "AdjustmentFactor": 1.})
+    stored.attrs[pipeline.VERIFIED_PRICE_FROM] = dates[0].date().isoformat()
     start = dates[-1] - pd.Timedelta(240, unit="D")
     fresh = pd.concat([stored, pd.DataFrame([{**stored.iloc[-1].to_dict(), "Date": dates[-1]}])], ignore_index=True)
     fresh = fresh.loc[fresh.Date >= start].copy()
@@ -243,7 +267,7 @@ def test_source_revision_merges_recent_rows_without_full_refetch(monkeypatch, ch
     class Store:
         def save_calendar(self, *args): pass
         def save_universe(self, *args): pass
-        def load_price_history(self, code): return stored.copy()
+        def load_price_history(self, code): return (saved[-1] if saved else stored).copy()
         def upsert_prices(self, code, frame):
             assert frame.Date.min() >= start
         def save_price_history(self, code, frame): saved.append(frame.copy())
@@ -259,13 +283,70 @@ def test_source_revision_merges_recent_rows_without_full_refetch(monkeypatch, ch
         return fresh.copy()
     monkeypatch.setattr(pipeline, "_retry_fetch", fetch)
     as_of = dates[-1].date().isoformat()
-    result = pipeline.collect(as_of, Store())
+    result = pipeline.collect(as_of, Store(), pack=PACK, golden_sha256=GOLDEN_SHA256)
     assert requests == [(start.date().isoformat(), as_of)]
     expected = pd.concat([stored, fresh], ignore_index=True).drop_duplicates("Date", keep="last")
     actual = saved[0].drop(columns="Code")
     pd.testing.assert_frame_equal(actual.reset_index(drop=True), expected.reset_index(drop=True))
     assert len(actual) == 400
     assert not result[2]
+    event = result[1]["005930"][0]["event_basis"]
+    assert event["return_count"] == (len(fresh) - 1 if changed_column == "Close" else 250)
+    assert saved[0].attrs[pipeline.VERIFIED_PRICE_FROM] == (
+        fresh.Date.min().date().isoformat() if changed_column == "Close" else dates[0].date().isoformat()
+    )
+    rerun = pipeline.collect(as_of, Store(), pack=PACK, golden_sha256=GOLDEN_SHA256)
+    assert rerun[1]["005930"][0] == result[1]["005930"][0]
+    assert rerun[3] == result[3]
+
+
+def test_legacy_adjustment_prefix_stays_out_of_basis_across_daily_runs(monkeypatch):
+    dates = pd.bdate_range("2024-01-02", periods=285)
+    close = 100 * np.exp(np.cumsum(np.sin(np.arange(len(dates))) / 100))
+    adjusted = pd.DataFrame({"Date": dates, "Close": close, "Volume": 100., "AdjustmentFactor": 1.})
+    cached = adjusted.iloc[:-2].copy()
+    cached.loc[cached.Date < dates[-3] - pd.Timedelta(245, unit="D"), "Close"] *= 2
+    saved, requests = [], []
+
+    class Store:
+        def save_calendar(self, *args): pass
+        def save_universe(self, *args): pass
+        def upsert_prices(self, *args): pass
+        def upload_features(self, *args): pass
+        def save_raw_prices(self, *args): pass
+        def load_price_history(self, code): return saved[-1].copy() if saved else cached.copy()
+        def save_price_history(self, code, frame): saved.append(frame.copy())
+
+    def provider(code, start, end):
+        requests.append((start, end))
+        return adjusted.loc[adjusted.Date.between(start, end)].copy()
+
+    def compute_row(raw, days):
+        return raw.tail(1).assign(Sigma=.02)
+
+    monkeypatch.setattr(pipeline, "refresh_krx_trading_days", lambda start, end: set(dates[dates <= end].date))
+    monkeypatch.setattr(pipeline, "fetch_universe", lambda *args, **kwargs: pd.DataFrame({
+        "Code": ["005930"], "Name": ["가상종목"], "ListingDate": dates[0],
+    }))
+    monkeypatch.setattr(pipeline, "_retry_fetch", provider)
+    monkeypatch.setattr(pipeline, "collect_flows", lambda *args: (pd.DataFrame(), {}))
+    monkeypatch.setattr(pipeline, "build_feature_frame", compute_row)
+    events = []
+    for day in dates[-2:]:
+        as_of = day.date().isoformat()
+        result = pipeline.collect(as_of, Store(), pack=PACK, golden_sha256=GOLDEN_SHA256)
+        assert not result[2]
+        events.append(result[1]["005930"][0]["event_basis"])
+
+    first_verified_date = saved[0].attrs[pipeline.VERIFIED_PRICE_FROM]
+    assert first_verified_date == saved[1].attrs[pipeline.VERIFIED_PRICE_FROM]
+    for event in events:
+        fresh = adjusted.loc[adjusted.Date.between(first_verified_date, event["period_end"])]
+        assert event["return_count"] == len(fresh) - 1 < 250
+        assert event["daily_sigma"] == pytest.approx(np.log(fresh.Close).diff().std(ddof=1))
+        assert event["period_start"] == fresh.Date.iloc[1].date().isoformat()
+    assert len(requests) == 2
+    assert saved[1].Close.iloc[0] == close[0] * 2
 
 
 @pytest.mark.parametrize(
@@ -342,7 +423,7 @@ def test_corporate_action_rebases_saved_history_and_chart_prices(monkeypatch, ac
     as_of = dates[-1].date().isoformat()
     if failure:
         with pytest.raises(RuntimeError, match="request failed|write failed"):
-            pipeline.collect(as_of, store)
+            pipeline.collect(as_of, store, pack=PACK, golden_sha256=GOLDEN_SHA256)
         rows_written = {"database": 500, "fallback": 500, "storage": 600, "marker": 0}
         assert len(upserted) == rows_written[failure]
         pending_history = store.load_price_history(code)
@@ -352,11 +433,12 @@ def test_corporate_action_rebases_saved_history_and_chart_prices(monkeypatch, ac
             expected = pd.concat([stored, expected.iloc[-1:]])
             fresh = expected.loc[cutoff:].reset_index()
 
-    result = pipeline.collect(as_of, store)
+    pipeline.collect(as_of, store, pack=PACK, golden_sha256=GOLDEN_SHA256)
 
     history = store.load_price_history(code).set_index("Date").sort_index()
     assert "price_rebase_pending" not in history.attrs
-    assert "price_rebase_pending" not in result[1][code][0].attrs
+    # A rescaled prefix is not a verified event basis.
+    assert history.attrs[pipeline.VERIFIED_PRICE_FROM] == fresh.Date.min().date().isoformat()
     pd.testing.assert_series_equal(history.AdjustmentFactor, expected.AdjustmentFactor)
     pd.testing.assert_series_equal(history.Close.pct_change(), expected.Close.pct_change())
     raw_columns = ["RawOpen", "RawHigh", "RawLow", "RawClose", "RawVolume", "Amount", "Volume"]
@@ -373,7 +455,7 @@ def test_corporate_action_rebases_saved_history_and_chart_prices(monkeypatch, ac
     assert len(storage_requests) == 3 + (failure in {"marker", "storage"})
 
     prior_writes = len(storage_requests)
-    pipeline.collect(as_of, store)
+    pipeline.collect(as_of, store, pack=PACK, golden_sha256=GOLDEN_SHA256)
     pd.testing.assert_frame_equal(store.load_price_history(code).set_index("Date").sort_index(), history)
     assert db_requests[-1] == len(fresh)
     assert len(storage_requests) == prior_writes + 1
@@ -406,7 +488,7 @@ def test_nonuniform_overlap_excludes_only_the_affected_stock(monkeypatch):
     monkeypatch.setattr(pipeline, "collect_flows", lambda *args: (pd.DataFrame(), {}))
     monkeypatch.setattr(pipeline, "_retry_fetch", lambda code, *args: sources[code].copy())
 
-    _, frames, unavailable, _, _ = pipeline.collect(dates[-1].date().isoformat(), Store())
+    _, frames, unavailable, _, _ = pipeline.collect(dates[-1].date().isoformat(), Store(), pack=PACK, golden_sha256=GOLDEN_SHA256)
 
     assert list(frames) == ["005930"]
     assert unavailable == {"000660": "price_adjustment_basis_inconsistent"}

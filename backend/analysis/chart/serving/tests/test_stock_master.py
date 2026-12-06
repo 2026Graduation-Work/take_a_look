@@ -99,3 +99,27 @@ def test_volatility_excludes_suspicious_basis_boundary(
         assert result["volatility_annual"] is not None
         assert result["volatility_percentile"] is not None
         assert not logs
+
+
+def test_managed_names_retry_then_none(monkeypatch):
+    from serving import stock_master
+
+    calls = []
+
+    def fail():
+        calls.append(1)
+        raise OSError("HTTP Error 403: Forbidden")
+
+    monkeypatch.setattr(stock_master, "fetch_managed_names", fail)
+    assert stock_master.managed_names_or_none(attempts=3, wait=0) is None and len(calls) == 3
+    monkeypatch.setattr(stock_master, "fetch_managed_names", lambda: {"모나미"})
+    assert stock_master.managed_names_or_none(wait=0) == {"모나미"}
+
+
+def test_main_keeps_previous_master_when_kind_fails(monkeypatch):
+    from serving import stock_master
+
+    monkeypatch.setattr(stock_master, "managed_names_or_none", lambda: None)
+    monkeypatch.setattr(stock_master, "SupabaseStore", lambda: (_ for _ in ()).throw(AssertionError("no write")))
+    monkeypatch.setattr("sys.argv", ["stock_master"])
+    stock_master.main()

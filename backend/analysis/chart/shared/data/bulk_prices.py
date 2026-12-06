@@ -1,59 +1,68 @@
 """Bounded daily KRX price snapshots shared by all local stock collectors."""
 
+import hashlib
 import json
 import time
 
 import numpy as np
 import pandas as pd
 
-from shared.io import append_collection_event, atomic_json, atomic_parquet
+from shared.io import append_collection_event, atomic_json, atomic_parquet, sha256
 
-CACHE_VERSION = 1
-RAW_COLUMNS = ["RawClose", "RawVolume", "Amount"]
-OHLC_COLUMNS = ["RawOpen", "RawHigh", "RawLow"]
+from .disclosures import put_immutable
+from .training_prices import parse_krx_fields
+from .validation import KRX_RAW_COLUMNS, expected_sessions
+
+CACHE_VERSION = 2
+SOURCE_DAY_VERSION = 1
+SOURCE_DAY_FIELDS = ("ISU_ABBRV", "MKT_NM", "SECT_TP_NM")
 
 
-def validate_day(frame, day):
-    required = {"Date", "Code", *RAW_COLUMNS}
-    if frame.empty or required - set(frame):
+class MissingListingPrices(ValueError):
+    def __init__(self, message, days):
+        super().__init__(message)
+        self.days = days
+
+
+def validate_day(frame, day, *, source_day=False):
+    required = ["Code", *KRX_RAW_COLUMNS, *(SOURCE_DAY_FIELDS if source_day else ())]
+    if frame.empty or set(required) - set(frame):
         raise ValueError("Empty/incomplete daily KRX price response")
-    frame = frame.copy()
+    frame = frame[required].copy()
     frame["Date"] = pd.to_datetime(frame.Date).dt.normalize()
     frame["Code"] = frame.Code.astype(str)
     if (not frame.Date.eq(day).all() or frame.Code.duplicated().any()
             or not frame.Code.str.fullmatch(r"[0-9A-Z]{6}").all()):
         raise ValueError("Invalid daily KRX dates/codes/duplicates")
-    extra = [col for col in OHLC_COLUMNS if col in frame]
-    values = frame[[*RAW_COLUMNS, *extra]].apply(pd.to_numeric, errors="coerce")
-    if not np.isfinite(values.to_numpy()).all() or values.lt(0).any().any():
+    values = frame[KRX_RAW_COLUMNS[1:]].apply(pd.to_numeric, errors="raise")
+    if not np.isfinite(values.to_numpy()).all() or values.drop(columns="RawChange").lt(0).any().any():
         raise ValueError("Invalid daily KRX raw prices/volume/amount")
-    traded = values.RawVolume.gt(0)
-    if values.loc[traded, ["RawClose", "Amount"]].le(0).any().any():
-        raise ValueError("Traded daily row lacks price or amount")
-    if values.loc[~traded, "Amount"].ne(0).any():
-        raise ValueError("Zero-volume daily row has nonzero amount")
     frame[values.columns] = values
-    return frame[["Date", "Code", *RAW_COLUMNS, *extra]]
+    if source_day:
+        if (frame[["ISU_ABBRV", "MKT_NM"]].isna().any().any()
+                or frame["ISU_ABBRV"].str.strip().eq("").any()
+                or not frame.MKT_NM.isin({"KOSPI", "KOSDAQ", "KOSDAQ GLOBAL", "KONEX"}).all()
+                or values.ne(np.trunc(values)).any().any()):
+            raise ValueError("Incomplete daily KRX issuer, market or quantity fields")
+        frame[list(SOURCE_DAY_FIELDS)] = frame[list(SOURCE_DAY_FIELDS)].astype("string").fillna("")
+        frame[values.columns] = values.astype("int64")
+    return frame
 
 
-def fetch_day(source, day, record):
+def request_day(day):
+    from pykrx.website.krx.market.core import 전종목시세
+
+    rows = 전종목시세().fetch(day.strftime("%Y%m%d"), "ALL")
+    return parse_krx_fields(rows).rename(columns={"ISU_SRT_CD": "Code"}).assign(Date=day)
+
+
+def fetch_day(source, day, record, *, source_day=False):
     for attempt in range(1, 4):
         record({"date": str(day.date()), "attempt": attempt, "state": "requesting"})
         started = time.monotonic()
         try:
             with source._krx_request_timeout():
-                frame = source.krx.get_market_ohlcv_by_ticker(
-                    day.strftime("%Y%m%d"), market="ALL", alternative=False
-                )
-            if frame is None or frame.empty:
-                raise RuntimeError("Empty daily KRX response")
-            frame = frame.rename_axis("Code").reset_index().rename(columns={
-                "시가": "RawOpen", "고가": "RawHigh", "저가": "RawLow",
-                "종가": "RawClose", "거래량": "RawVolume", "거래대금": "Amount",
-            }).assign(Date=day)
-            if set(OHLC_COLUMNS) - set(frame):
-                raise ValueError("Daily KRX response lacks raw OHLC fields")
-            return validate_day(frame, day)
+                return validate_day(request_day(day), day, source_day=source_day)
         except Exception as exc:
             response = getattr(exc, "response", None)
             details = getattr(exc, "details", {})
@@ -70,30 +79,63 @@ def fetch_day(source, day, record):
             time.sleep(delay)
 
 
-def prepare_bulk_prices(root, metadata, calendar, mode, report, source):
+def supersede_incomplete_days(directory, rejected):
+    archive = directory.parent / "krx_day_archive"
+    for day, digest in sorted(rejected.items()):
+        day = pd.Timestamp(day).date().isoformat()
+        price = directory / f"{day}.parquet"
+        receipt = price.with_suffix(".json")
+        if not receipt.is_file():
+            continue
+        metadata = receipt.read_bytes()
+        if json.loads(metadata)["sha256"] != digest:
+            continue
+        payload = price.read_bytes()
+        if hashlib.sha256(payload).hexdigest() != digest:
+            raise ValueError(f"Verified KRX source cache changed: {price}")
+        put_immutable(archive / "objects" / digest, payload)
+        put_immutable(archive / "receipts" / f"{hashlib.sha256(metadata).hexdigest()}.json", metadata)
+        receipt.unlink()
+
+
+def prepare_source_days(directory, sessions, record):
+    from . import providers
+
+    for day in sessions:
+        session = day.date().isoformat()
+        path = directory / f"{session}.parquet"
+        receipt = path.with_suffix(".json")
+        query = {"version": SOURCE_DAY_VERSION, "source": "KRX MDCSTAT01501 daily ALL", "date": session}
+        if receipt.exists():
+            stored = json.loads(receipt.read_text())
+            if not path.is_file() or any(stored.get(key) != value for key, value in query.items()) or stored[
+                "sha256"
+            ] != sha256(path):
+                raise ValueError(f"Verified KRX source cache changed: {path}")
+            continue
+        started = time.monotonic()
+        try:
+            frame = fetch_day(providers, day, record, source_day=True)
+        except (ValueError, OSError, RuntimeError) as exc:
+            raise ValueError(f"KRX daily ALL {session} is incomplete: {exc}") from exc
+        atomic_parquet(path, frame)
+        atomic_json(receipt, {**query, "rows": len(frame), "sha256": sha256(path),
+                              "received_at": pd.Timestamp.now(tz="UTC").isoformat()})
+        time.sleep(max(0, 1.0 - (time.monotonic() - started)))
+
+
+def prepare_bulk_prices(root, metadata, calendar, report, source):
     """Skip saved stocks; amortize daily requests only when cheaper than histories."""
-    from shared.io import sha256
-
-    from .validation import expected_sessions, validate_prices
-
     needed = {}
     for code, intervals in metadata.groupby("Code", sort=True):
         days = expected_sessions(intervals, calendar)
-        if days.empty:
+        if days.empty or (root / "krx_raw_prices" / f"{code}.parquet").exists():
             continue
-        path = root / "raw" / f"{code}.parquet"
-        if mode == "full" and path.exists():
-            try:
-                validate_prices(pd.read_parquet(path), days)
-                continue
-            except Exception:
-                pass
         needed[code] = days
     if not needed:
         return None
     days = pd.DatetimeIndex(np.unique(np.concatenate([d.values for d in needed.values()])))
-    cache_root = root / "price_day_cache"
-    # Small ticker experiments are faster with their existing history adapters.
+    cache_root = root / "krx_price_day_cache"
     estimated_history_requests = sum(max(1, int((d[-1] - d[0]).days / 731) + 1) for d in needed.values())
     if estimated_history_requests <= len(days) and not cache_root.exists():
         print(f"Price source: individual histories ({len(needed)} pending stocks)", flush=True)
@@ -125,7 +167,7 @@ def prepare_bulk_prices(root, metadata, calendar, mode, report, source):
         record({"date": str(day.date()), "state": "checking_cache"})
         try:
             frame = None
-            if mode != "update" and cache.exists() and sidecar.exists():
+            if cache.exists() and sidecar.exists():
                 try:
                     meta = json.loads(sidecar.read_text())
                     if meta.get("version") == CACHE_VERSION and meta.get("sha256") == sha256(cache):
@@ -138,31 +180,7 @@ def prepare_bulk_prices(root, metadata, calendar, mode, report, source):
                 atomic_parquet(cache, frame)
                 atomic_json(sidecar, {"version": CACHE_VERSION, "sha256": sha256(cache),
                                       "date": str(day.date()), "rows": len(frame),
-                                      "source": "pykrx KRX daily ALL, alternative=False"})
-            if set(OHLC_COLUMNS) - set(frame):
-                # Enrich legacy snapshots separately; never overwrite their source fields.
-                supplement = root / "price_ohlc_day_cache" / cache.name
-                supplement_meta = supplement.with_suffix(".json")
-                enriched = None
-                if mode != "update" and supplement.exists() and supplement_meta.exists():
-                    meta = json.loads(supplement_meta.read_text())
-                    if meta.get("version") == CACHE_VERSION and meta.get("sha256") == sha256(supplement):
-                        enriched = validate_day(pd.read_parquet(supplement), day)
-                        if set(OHLC_COLUMNS) - set(enriched):
-                            enriched = None
-                cached = enriched is not None
-                if enriched is None:
-                    enriched = fetch_day(source, day, record)
-                old = frame.set_index("Code")
-                new = enriched.set_index("Code").reindex(old.index)
-                if not np.allclose(old[RAW_COLUMNS], new[RAW_COLUMNS],
-                                   rtol=1e-10, atol=1e-12, equal_nan=False):
-                    raise ValueError("Daily OHLC supplement disagrees with preserved source fields")
-                if not cached:
-                    atomic_parquet(supplement, enriched)
-                    atomic_json(supplement_meta, {"version": CACHE_VERSION, "sha256": sha256(supplement),
-                                                 "source": "pykrx KRX daily ALL OHLC supplement"})
-                frame = enriched
+                                      "source": "KRX MDCSTAT01501 daily ALL"})
             if not cached:
                 time.sleep(max(0, 1.0 - (time.monotonic() - tick)))
             selected = frame.loc[frame.Code.isin(needed)].copy()
@@ -208,5 +226,5 @@ def stock_raw(bulk, code, days):
         frame = bulk.get_group(code).set_index("Date").sort_index()
     except KeyError:
         return None
-    frame = frame.loc[frame.index.isin(days)].drop(columns="Code")
-    return frame if frame.index.equals(days) else None
+    frame = frame.loc[frame.index.isin(days)].reset_index()
+    return frame[KRX_RAW_COLUMNS] if pd.DatetimeIndex(frame.Date).equals(days) else None

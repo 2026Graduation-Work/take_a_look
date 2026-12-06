@@ -240,8 +240,8 @@ export default function Dashboard(initialData: DashboardData) {
         marketStatus={marketStatus}
       />
 
-      <div
-        className="mx-auto box-border flex w-full max-w-[1200px] flex-col gap-6 px-4 pb-12 pt-6 sm:px-6 lg:px-8"
+      <main
+        className="page flex flex-col gap-6 pb-12 pt-6"
         aria-busy={loadingAuthenticatedData}
       >
         {dataError && (
@@ -276,12 +276,13 @@ export default function Dashboard(initialData: DashboardData) {
               </h1>
               <Link
                 href="/profile"
-                aria-label={`내 투자 성향: ${activeProfile.profileTypeLabel}. 결과 보기`}
                 className="flex min-h-11 items-center gap-2 text-base text-muted hover:text-body hover:no-underline"
               >
                 <span className="min-w-0">
+                  <span className="sr-only">내 투자 성향: </span>
                   <span className="mr-2 font-semibold text-body">{activeProfile.profileTypeLabel}</span>
                   {activeProfile.blindSpot ?? activeProfile.personaLabel}
+                  <span className="sr-only"> 결과 보기</span>
                 </span>
                 <span aria-hidden className="flex-none">›</span>
               </Link>
@@ -300,7 +301,7 @@ export default function Dashboard(initialData: DashboardData) {
                       <Segmented label="신호 기간" value={horizon} options={[[5, "1주"], [20, "4주"]]} onChange={chooseHorizon} />
                     </>}
                   />
-                  {loadingCloses ? <div aria-label="보유 종목 신호 불러오는 중" className="surface h-[330px] animate-pulse" />
+                  {loadingCloses ? <div role="status" aria-label="보유 종목 신호 불러오는 중" className="surface h-[330px] animate-pulse" />
                     : closesError ? <div role="alert" className="surface flex flex-col gap-3 p-6">
                       <p className="text-sm text-body">{closesError}</p>
                       <button type="button" className="btn-secondary self-end" onClick={retryAuthenticatedData}>다시 시도</button>
@@ -341,7 +342,7 @@ export default function Dashboard(initialData: DashboardData) {
               <section aria-label="신호가 강한 종목" className="flex flex-col gap-2 lg:col-span-4">
                 <SectionHead title="신호가 강한 종목" />
                 {strong === undefined ? (
-                  <div className="surface h-[330px] animate-pulse" aria-label="오늘 신호 불러오는 중" />
+                  <div role="status" className="surface h-[330px] animate-pulse" aria-label="오늘 신호 불러오는 중" />
                 ) : !keyword && strongSignals.length === 0 ? (
                   <div className="surface flex min-h-[160px] items-center justify-center px-6 text-center">
                     <p className="text-sm text-body">오늘 보여 줄 모델 신호가 아직 없어요.</p>
@@ -394,7 +395,7 @@ export default function Dashboard(initialData: DashboardData) {
 
           </>
         )}
-      </div>
+      </main>
 
       <DisclaimerFooter fixed={false} />
     </div>
@@ -448,7 +449,7 @@ function StrongRow({ signal }: { signal: StrongSignal }) {
 
 function DashboardLoading() {
   return (
-    <div className="flex flex-col gap-8" aria-label="내 대시보드 불러오는 중">
+    <div role="status" className="flex flex-col gap-8" aria-label="내 대시보드 불러오는 중">
       <div className="flex flex-col gap-2 px-1 pt-4">
         <div className="h-4 w-40 animate-pulse rounded bg-track" />
         <div className="h-8 w-80 max-w-full animate-pulse rounded bg-track" />

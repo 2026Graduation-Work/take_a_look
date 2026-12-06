@@ -36,8 +36,13 @@ async function readLatestMarketStatus(): Promise<MarketStatus | null> {
   };
 }
 
-// ponytail: 손으로 적은 목록, 2027년 휴장일(설 2/8~9 등)은 그 전에 덧붙인다.
-const KRX_HOLIDAYS = new Set(["2026-10-09", "2026-12-25", "2026-12-31", "2027-01-01"]);
+// shortcut: 손으로 적은 목록(출처: open.krx.co.kr 휴장일 조회, 2026-12-06 확인), 2028년 공지가 나오면 덧붙인다.
+const KRX_HOLIDAYS = new Set([
+  "2026-10-09", "2026-12-25", "2026-12-31",
+  "2027-01-01", "2027-02-08", "2027-02-09", "2027-03-01", "2027-05-03", "2027-05-05", "2027-05-13",
+  "2027-07-19", "2027-08-16", "2027-09-14", "2027-09-15", "2027-09-16", "2027-10-04", "2027-10-11",
+  "2027-12-27", "2027-12-31",
+]);
 
 function tradingDaysAfter(date: string, last: string): number {
   let count = 0;
@@ -56,4 +61,8 @@ const PUBLISH_OFFSET_MS = (18 * 60 + 47) * 60_000;
 export function staleLabel(date: string, now: number = Date.now()): string | null {
   if (tradingDaysAfter(date, kstDay(now - PUBLISH_OFFSET_MS)) < 2) return null;
   return `${Math.round((Date.parse(kstDay(now)) - Date.parse(date)) / 86_400_000)}일 전 데이터예요`;
+}
+
+export function showLocalAsOf(date: string | undefined, marketAsOf: string, now: number = Date.now()): boolean {
+  return Boolean(date && (date !== marketAsOf || staleLabel(date, now)));
 }

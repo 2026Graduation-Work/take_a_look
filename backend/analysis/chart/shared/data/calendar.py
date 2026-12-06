@@ -1,4 +1,5 @@
-"""v3 cross-provider and independent KRX calendar verification."""
+"""KRX index sessions checked against the XKRX exchange schedule."""
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -41,13 +42,15 @@ def latest_confirmed_market_day(cutoff):
             raise ValueError("KRX could not establish a completed session before cutoff")
     return latest
 
-def fetch_authenticated_index(start, end):
+def fetch_authenticated_index(start, end, ticker="1001"):
     """Read KRX's index endpoint using the existing authenticated session."""
     from shared.data.providers import get_krx_session
 
     session = get_krx_session()
     if session is None:
         raise ValueError("Authenticated KRX session required for direct index verification")
+    if ticker not in {"1001", "2001"}:
+        raise ValueError("Only KOSPI 1001 and KOSDAQ 2001 are supported")
     frames = []
     current = start
     while current <= end:
@@ -56,7 +59,7 @@ def fetch_authenticated_index(start, end):
             "https://data.krx.co.kr/comm/bldAttendant/getJsonData.cmd",
             data={
                 "bld": "dbms/MDC/STAT/standard/MDCSTAT00301",
-                "indIdx": "1", "indIdx2": "001",
+                "indIdx": ticker[0], "indIdx2": ticker[1:],
                 "strtDd": current.strftime("%Y%m%d"),
                 "endDd": chunk_end.strftime("%Y%m%d"),
                 "share": "1", "money": "1", "csvxls_isNo": "false",
@@ -79,8 +82,13 @@ def scheduled_sessions(start, end):
 
     if start < pd.Timestamp("2016-01-01") or end > pd.Timestamp("2026-12-31"):
         raise ValueError("Calendar rules reviewed for 2016..2026 only; review new KRX closures first")
-    schedule = calendars.get_calendar("XKRX", start=start, end=end)
-    return schedule.sessions.tz_localize(None).difference(
+    if start == end:
+        offset = pd.Timedelta(days=7)
+        schedule = calendars.get_calendar("XKRX", start=start - offset, end=end + offset)
+    else:
+        schedule = calendars.get_calendar("XKRX", start=start, end=end)
+    sessions = schedule.sessions.tz_localize(None)
+    return sessions[(sessions >= start) & (sessions <= end)].difference(
         pd.DatetimeIndex(pd.to_datetime(list(ANNOUNCED_CLOSURES)))
     )
 
@@ -109,9 +117,48 @@ def verify_calendar_schedule(payload):
         "sessions": len(expected),
     }
 
-def build_calendar(root, collection):
+def _cached_index(source_root, provider, fetch, start, end):
+    days = scheduled_sessions(start, end)
+    directory = source_root / provider
+    parts = []
+    for receipt in sorted(directory.glob("*.json")):
+        lo, hi = (pd.Timestamp(value) for value in receipt.stem.split("_"))
+        if lo > end or hi < start:
+            continue
+        metadata = json.loads(receipt.read_text())
+        path = receipt.with_suffix(".parquet")
+        if (metadata.get("version") != CALENDAR_RULES_VERSION or metadata.get("provider") != provider
+                or metadata.get("start") != lo.date().isoformat() or metadata.get("end") != hi.date().isoformat()
+                or not path.is_file() or sha256(path) != metadata["sha256"]):
+            raise ValueError(f"Verified KRX index cache changed: {path}")
+        series = validate_index(pd.read_parquet(path).set_index("Date"), lo, hi)
+        if not series.index.equals(scheduled_sessions(lo, hi)):
+            raise ValueError(f"Incomplete KRX index cache coverage: {path}")
+        parts.append(series.loc[(series.index >= start) & (series.index <= end)])
+    existing = pd.concat(parts) if parts else pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+    if existing.groupby(level=0).nunique().gt(1).any():
+        raise ValueError(f"Conflicting KRX index revisions in {directory}")
+    existing = existing.loc[~existing.index.duplicated()]
+    missing = ~days.isin(existing.index)
+    ranges = days.to_series().groupby((missing != pd.Series(missing).shift(fill_value=False)).cumsum().to_numpy())
+    for _, adjacent in ranges:
+        lo, hi = adjacent.iloc[[0, -1]]
+        if lo in existing.index:
+            continue
+        series = validate_index(fetch(lo, hi), lo, hi)
+        if not series.index.equals(pd.DatetimeIndex(adjacent)):
+            raise ValueError(f"{provider} incomplete KRX index coverage: {lo.date()}..{hi.date()}")
+        path = directory / f"{lo:%Y-%m-%d}_{hi:%Y-%m-%d}.parquet"
+        atomic_parquet(path, series.rename("Close").rename_axis("Date").reset_index())
+        atomic_json(path.with_suffix(".json"), {"version": CALENDAR_RULES_VERSION, "provider": provider,
+                   "start": lo.date().isoformat(), "end": hi.date().isoformat(), "sha256": sha256(path),
+                   "received_at": pd.Timestamp.now(tz="UTC").isoformat()})
+        existing = pd.concat([existing, series])
+    return existing.sort_index()
+
+
+def build_calendar(root, collection, *, source_root=None):
     from shared.data import trading_calendar as calendar
-    from shared.data.providers import fdr
 
     start = pd.Timestamp(collection["start_date"])
     # A live session must never enter a historical dataset before its close.
@@ -128,52 +175,29 @@ def build_calendar(root, collection):
     )
     if latest_reference is not None:
         end = latest_reference
-    secondary = validate_index(calendar._fetch_pykrx_index(start, end), start, end)
-    fallbacks = []
-    primary_provider = "FinanceDataReader KS11"
-    try:
-        primary = validate_index(calendar._fetch_fdr_index(start, end), start, end)
-        if not primary.index.equals(secondary.index):
-            raise ValueError("KS11 dates differ from KRX (stale or partial cache)")
-        if primary.index[-1] < end - pd.Timedelta(7, unit="D"):
-            raise ValueError("KS11 does not establish requested boundary coverage")
-        if latest_reference is not None and primary.index[-1] != latest_reference:
-            raise ValueError("KS11 is older than the latest confirmed KRX session")
-    except Exception as exc:
-        fallbacks.append({"provider": primary_provider, "reason": str(exc)})
-        primary_provider = "KRX authenticated MDCSTAT00301"
-        primary = validate_index(
-            fetch_authenticated_index(start, end), start, end
-        )
+    def index(provider, fetch, stop):
+        if source_root is None:
+            return validate_index(fetch(start, stop), start, stop)
+        return _cached_index(source_root, provider, fetch, start, stop)
+
+    primary_provider = "pykrx KOSPI 1001"
+    primary = index("pykrx-kospi-1001", calendar._fetch_pykrx_index, end)
+    secondary = index("krx-kospi-1001", fetch_authenticated_index, end)
+    if primary.empty:
+        raise ValueError("No KRX sessions in the requested collection range")
     if not primary.index.equals(secondary.index):
         raise ValueError(
             "Calendar providers disagree; no verified coverage: "
             f"only {primary_provider}={primary.index.difference(secondary.index).strftime('%Y-%m-%d').tolist()}, "
-            f"only pykrx={secondary.index.difference(primary.index).strftime('%Y-%m-%d').tolist()}"
+            f"only direct KRX={secondary.index.difference(primary.index).strftime('%Y-%m-%d').tolist()}"
         )
     if primary.index[0] > start + pd.Timedelta(7, unit="D") or primary.index[-1] < end - pd.Timedelta(7, unit="D"):
         raise ValueError("Index response does not establish requested boundary coverage")
     effective_end = primary.index[-1]
     if latest_reference is not None and effective_end != latest_reference:
         raise ValueError("Index response is stale relative to KRX latest-session reference")
-    kosdaq_provider = "FinanceDataReader KQ11"
-    try:
-        kosdaq = validate_index(
-            fdr.DataReader("KQ11", str(start.date()), str(effective_end.date())),
-            start, effective_end,
-        )
-        if not kosdaq.index.equals(primary.index):
-            raise ValueError("KQ11 dates differ from verified KOSPI sessions")
-    except Exception as exc:
-        fallbacks.append({"provider": kosdaq_provider, "reason": str(exc)})
-        kosdaq_provider = "pykrx KOSDAQ 2001"
-        from shared.data.providers import krx
-
-        kosdaq = validate_index(
-            krx.get_index_ohlcv_by_date(
-                start.strftime("%Y%m%d"), effective_end.strftime("%Y%m%d"), "2001"
-            ), start, effective_end,
-        )
+    kosdaq_provider = "pykrx KOSDAQ 2001"
+    kosdaq = index("pykrx-kosdaq-2001", lambda lo, hi: calendar._fetch_pykrx_index(lo, hi, "2001"), effective_end)
     if not kosdaq.index.equals(primary.index):
         raise ValueError("KOSDAQ index has missing sessions")
     payload = {
@@ -186,8 +210,8 @@ def build_calendar(root, collection):
         "verified_start": str(primary.index[0].date()),
         "verified_end": str(effective_end.date()),
         "trading_days": [str(day.date()) for day in primary.index],
-        "providers": [primary_provider, "pykrx KOSPI 1001", kosdaq_provider],
-        "fallbacks": fallbacks,
+        "providers": [primary_provider, "KRX authenticated MDCSTAT00301", kosdaq_provider],
+        "fallbacks": [],
         "latest_confirmed_reference": str(latest_reference.date())
         if latest_reference is not None
         else None,
@@ -195,11 +219,11 @@ def build_calendar(root, collection):
         "unverified_tail": str(requested_end.date()) if requested_end > effective_end else None,
     }
     payload["schedule_validation"] = verify_calendar_schedule(payload)
-    atomic_json(root / "calendar.json", payload)
+    payload["benchmarks"] = {}
     for name, series in [("KOSPI", primary), ("KOSDAQ", kosdaq)]:
-        atomic_parquet(
-            root / "benchmarks" / f"{name}.parquet",
-            series.rename("Close").rename_axis("Date").reset_index(),
-        )
+        path = root / "benchmarks" / f"{name}.parquet"
+        atomic_parquet(path, series.rename("Close").rename_axis("Date").reset_index())
+        payload["benchmarks"][path.name] = sha256(path)
+    atomic_json(root / "calendar.json", payload)
     return payload
 

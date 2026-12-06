@@ -33,6 +33,14 @@ export default function OnboardingProvider({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const pathname = usePathname();
+  if (process.env.NODE_ENV !== "production" && pathname === "/lab/backtest") return children;
+  return <ServiceOnboardingProvider pathname={pathname}>{children}</ServiceOnboardingProvider>;
+}
+
+function ServiceOnboardingProvider({
+  children,
+  pathname,
+}: Readonly<{ children: React.ReactNode; pathname: string }>) {
   const router = useRouter();
   const requestId = useRef(0);
   const [state, setState] = useState<OnboardingState>({
@@ -134,7 +142,7 @@ function onboardingDestination(
 ): string | null {
   if (status === "loading" || status === "error") return null;
   if (pathname.startsWith("/stocks/") && isChartPreview(pathname.slice("/stocks/".length))) return null;
-  if (pathname === "/guide" || pathname === "/privacy") return null;
+  if (pathname === "/guide" || pathname === "/glossary" || pathname === "/privacy" || pathname === "/tips" || pathname.startsWith("/tips/")) return null;
   if (status === "signed_out") return pathname === "/login" ? null : "/login";
   if (status === "needs_survey") {
     return pathname === "/survey" ? null : "/survey";
@@ -147,7 +155,7 @@ function OnboardingLoading() {
   return (
     <>
       <BrandHeader />
-      <main className="grid min-h-[calc(100dvh-3.5rem)] place-items-center bg-page px-5">
+      <main className="page grid min-h-[calc(100dvh-3.5rem)] place-items-center bg-page">
         <div className="flex flex-col items-center gap-5" aria-live="polite">
           <span className="size-6 animate-spin rounded-full border-2 border-track border-t-brand-accent" />
           <span className="text-sm font-semibold text-muted">로그인 상태 확인 중</span>
@@ -172,7 +180,7 @@ function OnboardingError({
   return (
     <>
       <BrandHeader />
-      <main className="grid min-h-[calc(100dvh-3.5rem)] place-items-center bg-page px-5">
+      <main className="page grid min-h-[calc(100dvh-3.5rem)] place-items-center bg-page">
         <section className="w-full max-w-[460px] surface p-7">
           <h1 className="text-xl font-semibold text-ink">{title}</h1>
           <p role="alert" className="mt-2 text-sm text-muted">
