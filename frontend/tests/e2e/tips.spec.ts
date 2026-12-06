@@ -114,6 +114,11 @@ test("기존 이용 안내 팁 링크는 새 상세로 연결하고 일반 목�
 test("팁을 읽고 선택한 종목 탭으로 돌아오며 외부 복귀 주소는 허용하지 않는다", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await finishDemo(page);
+  // 대시보드에서 열면 돌아갈 곳이 로고와 같아 돌아가기를 두지 않는다
+  await page.goto("/");
+  await page.getByRole("region", { name: "알고 계셨나요?" }).getByRole("link", { name: "자세히 보기" }).click();
+  await expect(page).toHaveURL(url => url.pathname === `/tips/${first.id}` && url.searchParams.get("returnTo") === "/");
+  await expect(page.getByRole("link", { name: /돌아가기/ })).toHaveCount(0);
   await page.goto("/stocks/005930");
   const tab = page.getByRole("tab", { name: "회사 상태", exact: true });
   await tab.click();

@@ -40,11 +40,12 @@ function ReadingLinks({ current, returnTo }: { current: ReadingSection; returnTo
           </Link>
         </li>
       ))}
-      {returnTo && (
+      {/* 대시보드에서 왔으면 헤더 로고와 같은 곳이라 숨긴다(12/06 사용자 결정) */}
+      {returnTo && returnTo.split(/[?#]/)[0] !== "/" && (
         <li className="ml-auto">
           {/* 안내 세 화면 어디서든 같은 자리에서 처음 보던 화면으로 돌아간다(11/28 흐름 점검) */}
           <Link href={returnTo} className="btn-text gap-1 whitespace-nowrap">
-            <span aria-hidden="true">‹</span><span className="max-sm:sr-only">원래 화면으로</span>{" "}돌아가기
+            <span aria-hidden="true">‹</span><span className="sr-only">원래 화면으로</span>{" "}돌아가기
           </Link>
         </li>
       )}
