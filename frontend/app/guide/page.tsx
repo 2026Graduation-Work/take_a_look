@@ -77,7 +77,7 @@ export default function GuidePage() {
           </div>
 
           <Section id="about" title={SECTIONS[0][1]}>
-            <p className="m-0 max-w-2xl text-base text-body">
+            <p className="m-0 text-base text-body">
               {SERVICE_NAME}은 살 종목을 골라 주지 않아요. 내가 보는 종목의 판단 근거를 한곳에 모아 쉬운 말로 정리해요. 판단은
               내가 해요.
             </p>
@@ -85,7 +85,7 @@ export default function GuidePage() {
 
           <Section id="notes" title={SECTIONS[1][1]} surface>
             <ul className="m-0 flex list-disc flex-col gap-2 pl-5 text-sm text-body">
-              {NOTES.map((note) => <li key={note} className="max-w-2xl">{note}</li>)}
+              {NOTES.map((note) => <li key={note}>{note}</li>)}
             </ul>
           </Section>
 
@@ -123,7 +123,7 @@ export default function GuidePage() {
               {SCREENS.map(([name, body]) => (
                 <div key={name} className="flex flex-col gap-1">
                   <dt className="text-base font-semibold text-ink">{name}</dt>
-                  <dd className="m-0 max-w-2xl text-sm text-body">{body}</dd>
+                  <dd className="m-0 text-sm text-body">{body}</dd>
                 </div>
               ))}
             </dl>
