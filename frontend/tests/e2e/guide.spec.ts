@@ -32,7 +32,7 @@ test("개인정보 처리방침은 로그인 없이 열리고, 하단과 가입 
   await page.goto("/privacy");
   await expect(page).toHaveURL(/\/privacy$/);
   await expect(page.getByRole("heading", { level: 1, name: "개인정보 처리방침" })).toBeVisible();
-  for (const text of ["Supabase", "Vercel", "fourmi103@g.skku.edu", "계정 삭제", "어디에도 보내지 않아요", "국외 이전", "만 14세 미만"]) {
+  for (const text of ["Supabase Pte. Ltd.", "privacy@supabase.com", "Vercel Inc.", "privacy@vercel.com", "fourmi103@g.skku.edu", "계정 삭제", "어디에도 보내지 않아요", "국외 이전", "만 14세 미만"]) {
     await expect(page.locator("main")).toContainText(text);
   }
   await expect(page.locator("footer").getByRole("link", { name: "개인정보 처리방침" })).toBeVisible();

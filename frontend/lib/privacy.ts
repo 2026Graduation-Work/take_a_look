@@ -1,5 +1,5 @@
 // 가입 화면 고지와 개인정보 처리방침이 같은 목록을 쓴다(개인정보 보호법 제15조 2항 고지 항목)
-export const PRIVACY_EFFECTIVE = "2026-11-28";
+export const PRIVACY_EFFECTIVE = "2026-12-06";
 
 export const PRIVACY_ITEMS: [string, string, string][] = [
   ["계정", "이메일, 비밀번호(암호화해 저장), 화면에 쓰는 이름", "로그인, 화면 인사"],

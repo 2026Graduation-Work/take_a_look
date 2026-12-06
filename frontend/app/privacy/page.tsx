@@ -78,7 +78,7 @@ export default function PrivacyPage() {
               </div>
               <div className="flex flex-col gap-1">
                 <dt className="text-base font-medium text-ink">Vercel</dt>
-                <dd className="m-0 text-sm text-body">웹사이트 전송. 접속 기록(IP 주소, 접속 시각, 브라우저 정보)이 이 회사의 운영 기록에 남을 수 있어요.</dd>
+                <dd className="m-0 text-sm text-body">웹사이트 전송과 서버 처리. 서버 위치는 서울이에요. 접속 기록(IP 주소, 접속 시각, 브라우저 정보)이 이 회사의 운영 기록에 남을 수 있어요.</dd>
               </div>
             </dl>
             <p className="m-0 text-sm text-body">로그인 상태를 유지하려고 브라우저 저장소를 써요. 광고나 방문 분석 도구는 쓰지 않아요.</p>
@@ -86,18 +86,18 @@ export default function PrivacyPage() {
 
           <Section id="overseas" title="국외 이전">
             <p className="m-0 text-sm text-body">
-              두 회사 모두 미국 회사라, 서비스 이용 계약을 이행하려고 처리를 맡기면서 정보가 국외로 이전될 수 있어요(개인정보 보호법 제28조의8 1항 3호).
+              Supabase는 싱가포르, Vercel은 미국 회사라, 서비스 이용 계약을 이행하려고 처리를 맡기면서 정보가 국외로 이전될 수 있어요(개인정보 보호법 제28조의8 1항 3호).
             </p>
             <dl className="m-0 flex flex-col gap-4">
               <div className="flex flex-col gap-1">
-                <dt className="text-base font-medium text-ink">Supabase, Inc. (미국)</dt>
-                <dd className="m-0 text-sm text-body">이전 항목: 위 &apos;모으는 정보&apos; 전체. 저장 서버는 서울이고, 회사의 운영과 장애 대응 과정에서 미국에서 접근할 수 있어요.</dd>
-                <dd className="m-0 text-xs text-muted">시기와 방법: 가입하고 저장할 때마다 암호화된 네트워크로. 보유 기간: 계정 삭제까지</dd>
+                <dt className="text-base font-medium text-ink">Supabase Pte. Ltd. (싱가포르)</dt>
+                <dd className="m-0 text-sm text-body">이전 항목: 위 &apos;모으는 정보&apos; 전체. 계정 인증과 저장한 정보의 보관에 써요. 저장 서버는 서울이고, 회사의 운영과 장애 대응, 기술 지원 과정에서 싱가포르, 미국 등에서 접근할 수 있어요.</dd>
+                <dd className="m-0 text-xs text-muted">시기와 방법: 가입하고 저장할 때마다 암호화된 네트워크로. 보유 기간: 계정 삭제까지. 연락처: privacy@supabase.com</dd>
               </div>
               <div className="flex flex-col gap-1">
                 <dt className="text-base font-medium text-ink">Vercel Inc. (미국)</dt>
-                <dd className="m-0 text-sm text-body">이전 항목: 접속 기록(IP 주소, 접속 시각, 브라우저 정보). 웹사이트 전송에 써요.</dd>
-                <dd className="m-0 text-xs text-muted">시기와 방법: 접속할 때마다 암호화된 네트워크로. 보유 기간: Vercel 운영 기록 보관 기간</dd>
+                <dd className="m-0 text-sm text-body">이전 항목: 접속 기록(IP 주소, 접속 시각, 브라우저 정보). 웹사이트 전송과 요청 처리에 써요. 서버는 서울에서 돌고, 화면에서 보내는 요청 내용은 처리 뒤 따로 저장하지 않아요. 접속 기록은 회사의 운영 기록으로 미국 등에서 처리될 수 있어요.</dd>
+                <dd className="m-0 text-xs text-muted">시기와 방법: 접속할 때마다 암호화된 네트워크로. 보유 기간: Vercel 운영 기록 보관 기간. 연락처: privacy@vercel.com</dd>
               </div>
             </dl>
             <p className="m-0 text-sm text-body">
@@ -116,7 +116,10 @@ export default function PrivacyPage() {
               개인정보 보호 책임자: {SERVICE_NAME} 팀장, <a href={`mailto:${CONTACT}`} className="text-brand underline">{CONTACT}</a>
             </p>
             <p className="m-0 text-sm text-body">열람, 정정, 삭제, 처리 정지를 요청하면 지체 없이 처리하고 결과를 알려 드려요.</p>
-            <p className="m-0 text-sm text-body">처리방침을 바꾸면 시행일을 고치고 이 화면에 알려요. 이전 판은 2026년 10월 26일 시행이에요.</p>
+            <p className="m-0 text-sm text-body">처리방침을 바꾸면 시행일을 고치고 이 화면에 알려요.</p>
+            <p className="m-0 text-sm text-body">
+              변경 이력: 2026년 12월 6일 Supabase 계약 회사 이름과 국가, 두 회사의 연락처와 이용 목적, 서버 처리 위치를 바로잡았어요. 모으는 정보와 쓰는 곳은 그대로예요. 이전 판은 2026년 11월 28일, 그 전 판은 2026년 10월 26일 시행이에요.
+            </p>
           </Section>
         </article>
       </main>
