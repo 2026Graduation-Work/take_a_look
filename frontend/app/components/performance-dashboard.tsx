@@ -5,7 +5,8 @@ import DisclaimerFooter from "./disclaimer-footer";
 import LabelRows from "./label-rows";
 import MarketDetail from "./market-detail";
 import Segmented from "./segmented";
-import SiteHeader from "./site-header";
+import AccountControls from "./account-controls";
+import BrandHeader from "./brand-header";
 import {
   METRICS,
   AUC_ABILITY,
@@ -23,14 +24,13 @@ import {
 const RANK_IC_DELTA = "4주 +0.0003, 1주 -0.0006";
 const RANK_IC_DEFINITION = "같은 날 종목들을 모델 점수 순서와 실제 수익률 순서로 줄 세웠을 때 얼마나 비슷한지예요. 두 기간 모두 차이가 우연히 생길 수 있는 범위 안이라(월 단위 부트스트랩 t 0.93, -1.96, 채택 기준 t 2 이상) 개선으로 보지 않았어요.";
 import type { ComparisonDeltaRow, ComparisonProfile, ComparisonResults, ComparisonSample } from "@/lib/performance-types";
-import type { InvestorProfileSummary, MarketStatus } from "@/lib/types";
+import type { InvestorProfileSummary } from "@/lib/types";
 
 interface PerformanceDashboardProps {
   data: ComparisonResults;
   isSample: boolean;
   conclusion: string;
   profile: InvestorProfileSummary;
-  marketStatus: MarketStatus;
 }
 
 const plain = (text: string) => text.replaceAll(" \u00b7 ", ", ").replaceAll("\u00b7", ", ");
@@ -78,7 +78,6 @@ export default function PerformanceDashboard({
   isSample,
   conclusion,
   profile,
-  marketStatus,
 }: PerformanceDashboardProps) {
   const [runProfile, setRunProfile] = useState<ComparisonProfile>("stable");
   const [sample, setSample] = useState<ComparisonSample>("all");
@@ -97,7 +96,10 @@ export default function PerformanceDashboard({
 
   return (
     <div className="min-h-screen w-full">
-      <SiteHeader profile={profile} marketStatus={marketStatus} />
+      {/* 과거 연구 결과라 오늘 시세(시장 바)와 팁 띠는 두지 않는다. 이용 안내, 처리방침과 같은 읽는 화면 */}
+      <BrandHeader>
+        <AccountControls profile={profile} />
+      </BrandHeader>
 
       <main className="page pb-12 pt-6">
       <div className="page-narrow flex flex-col gap-12">
