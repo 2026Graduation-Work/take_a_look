@@ -1,5 +1,5 @@
 import PerformanceDashboard from "../components/performance-dashboard";
-import { investorProfile, marketStatus } from "@/lib/mock-data";
+import { investorProfile } from "@/lib/mock-data";
 import { loadPerformanceData } from "@/lib/performance-data";
 
 export default async function PerformancePage() {
@@ -11,7 +11,6 @@ export default async function PerformancePage() {
       isSample={isSample}
       conclusion={conclusion}
       profile={investorProfile}
-      marketStatus={marketStatus}
     />
   );
 }

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { ResultView } from "../survey/survey-flow";
-import SiteHeader from "../components/site-header";
+import AccountControls from "../components/account-controls";
+import BrandHeader from "../components/brand-header";
 import DisclaimerFooter from "../components/disclaimer-footer";
 import DeleteAccountButton from "../components/delete-account-button";
 import { useOnboarding } from "../components/onboarding-provider";
@@ -20,7 +21,7 @@ import {
 export default function ProfileView() {
   const router = useRouter();
   const { state: account } = useOnboarding();
-  const { profile: fallback, marketStatus } = getDashboardData();
+  const { profile: fallback } = getDashboardData();
   const saved = parseSavedProfile(
     useSyncExternalStore(subscribeToSavedProfile, getSavedProfileSnapshot, getServerProfileSnapshot),
   );
@@ -28,7 +29,10 @@ export default function ProfileView() {
 
   return (
     <div className="w-full">
-      <SiteHeader profile={profile} marketStatus={marketStatus} />
+      {/* 설문 결과와 계정 관리라 오늘 시세(시장 바)와 팁 띠는 두지 않는다 */}
+      <BrandHeader>
+        <AccountControls profile={profile} />
+      </BrandHeader>
       <main className="page pb-12 pt-6">
       <div className="page-narrow flex flex-col gap-12">
         {saved?.style_axes ? (

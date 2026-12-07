@@ -120,7 +120,7 @@ test("그만 보면 시장 바를 남기고 본문이 올라오며 서울 자정
   const originalSummary = (await summary.boundingBox())!;
 
   const otherTab = await context.newPage();
-  await otherTab.goto("/performance");
+  await otherTab.goto("/portfolio");
   await expect(tipStrip(otherTab)).toBeVisible();
   await page.bringToFront();
   const hide = strip.getByRole("button", { name: "오늘은 그만 보기" });
@@ -133,9 +133,8 @@ test("그만 보면 시장 바를 남기고 본문이 올라오며 서울 자정
   expect(await page.evaluate(() => document.activeElement?.textContent?.startsWith("오늘은 그만 보기"))).toBe(false);
   await otherTab.close();
 
-  await page.getByRole("link", { name: "모델 성적표", exact: true }).click();
-  await expect(page).toHaveURL("/performance");
-  await expect(page.getByRole("heading", { name: "시장 분위기 지표를 더하면 예측이 나아질까요?" })).toBeVisible();
+  await page.goto("/portfolio");
+  await expect(marketBar(page)).toBeVisible();
   await expect(strip).toHaveCount(0);
   await page.reload();
   await expect(marketBar(page)).toBeVisible();
@@ -179,8 +178,10 @@ test("팁 저장소가 막혀도 현재 앱에서 그만 볼 수 있다", async 
   await expect(strip).toBeVisible();
   await strip.getByRole("button", { name: "오늘은 그만 보기" }).click();
   await expect(strip).toHaveCount(0);
-  await page.getByRole("link", { name: "모델 성적표", exact: true }).click();
-  await expect(page).toHaveURL("/performance");
+  // 저장소가 막혀 앱 안 상태로만 숨기므로 새로 불러오지 않고 앱 안 링크로 옮긴다
+  await page.locator("header summary").click();
+  await page.locator("header").getByRole("link", { name: "보유 종목", exact: true }).click();
+  await expect(page).toHaveURL("/portfolio");
   await expect(marketBar(page)).toBeVisible();
   await expect(strip).toHaveCount(0);
 });
@@ -275,4 +276,19 @@ test("정본의 모든 팁을 순서대로 보여 준 뒤 첫 팁으로 돌아�
     await page.clock.fastForward(5_100);
   }
   await expect(strip).toContainText(first.title);
+});
+
+test("시장 바와 팁 띠는 오늘 시세로 판단하는 화면에만 둔다", async ({ page }) => {
+  await finishDemo(page);
+  for (const path of ["/", "/portfolio", "/stocks/005930"]) {
+    await page.goto(path);
+    await expect(marketBar(page), path).toBeVisible();
+  }
+  for (const path of ["/performance", "/profile"]) {
+    await page.goto(path);
+    await expect(page.locator("main h1, main h2").first(), path).toBeVisible();
+    await expect(marketBar(page), path).toHaveCount(0);
+    await expect(tipStrip(page), path).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Take a Look 대시보드", exact: true }), path).toBeVisible();
+  }
 });
