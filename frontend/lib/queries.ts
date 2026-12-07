@@ -287,12 +287,10 @@ async function queryPortfolio(
     ),
   );
 
+  // 신호가 없는 보유 종목도 남긴다: 대시보드가 보유 수를 세고 신호는 화면에서 따로 붙인다(#608).
   return holdings.flatMap((holding) => {
     const stock = stockByCode.get(holding.stock_code);
-    const prediction = predictionByCode.get(holding.stock_code);
-    return stock && (closes.get(holding.stock_code)?.signal || prediction)
-      ? [mapPortfolioHolding(holding, stock, prediction, closes)]
-      : [];
+    return stock ? [mapPortfolioHolding(holding, stock, predictionByCode.get(holding.stock_code), closes)] : [];
   });
 }
 

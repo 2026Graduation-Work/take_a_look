@@ -9,9 +9,6 @@ import { mockSupabaseAuth } from "./supabase-mock";
 // 데이터에 따라 달라지는 것(종목 수, 신호, 이름)과 의도된 차이(데모 안내 띠, 계정 삭제, 저장 위치)는 비교하지 않는다.
 const PROFILE = JSON.parse(readFileSync(path.resolve(process.cwd(), "../schema/profiling_output.v1_1.example.json"), "utf8"));
 const ROUTES = ["/", "/portfolio", "/profile", "/performance", "/guide", "/tips", "/glossary"];
-// 알려진 차이(#608): 계정은 신호 없는 보유 종목을 빼서 대시보드 요약 제목이 다르다. 고치면 지운다
-const KNOWN_GAPS = new Set(["보유 종목의 게시된 신호가 아직 없어요.", "오늘 모델 신호가 강한 종목은 0개예요."]);
-const comparable = (headings: string[]) => headings.filter((heading) => !KNOWN_GAPS.has(heading));
 
 async function snapshot(page: Page) {
   const screens: Record<string, { headings: string[]; links: string[]; errors: string[] }> = {};
@@ -48,6 +45,10 @@ test("데모와 계정의 같은 화면은 제목, 링크 밑줄과 색이 같�
   portfolioHoldings.forEach(({ code, quantity }, index) => tables.portfolio_holdings.set(code, {
     user_id: "app-user-1", stock_code: code, quantity, avg_buy_price: null, display_order: index, is_active: true,
   }));
+  // 실제 DB는 보유 코드가 종목 마스터를 참조한다(외래 키). 가짜 마스터에도 데모 보유 종목을 넣는다
+  await account.route("**/rest/v1/stocks?*", (route) => route.request().method() === "GET"
+    ? route.fulfill({ json: portfolioHoldings.map(({ code, name }) => ({ code, name })) })
+    : route.fallback());
   await account.goto("/login");
   await account.getByRole("button", { name: "이메일로 시작" }).click();
   await account.getByRole("tab", { name: "회원가입" }).click();
@@ -61,7 +62,7 @@ test("데모와 계정의 같은 화면은 제목, 링크 밑줄과 색이 같�
 
   for (const route of ROUTES) {
     expect.soft(accountScreens[route].errors, route).toEqual([]);
-    expect.soft(comparable(accountScreens[route].headings), route).toEqual(comparable(demoScreens[route].headings));
+    expect.soft(accountScreens[route].headings, route).toEqual(demoScreens[route].headings);
     expect.soft(accountScreens[route].links, route).toEqual(demoScreens[route].links);
   }
 });
