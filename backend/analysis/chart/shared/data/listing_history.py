@@ -280,12 +280,15 @@ def _kind_listing_rows(response, market, start, end, *, allow_limit=False):
     if market == "KONEX":
         headers[7] = "지정자문인"
     require(parser.rows and parser.rows[0] == headers, "KIND listing history columns differ")
-    require(all(len(cells) == len(KIND_HEADERS) for cells in parser.rows[1:]), "Incomplete KIND listing history row")
+    rows = parser.rows[1:]
+    if rows == [["결과값이 없습니다."]]:  # 그 기간 상장이 없으면 KIND는 한 칸짜리 안내 행을 준다
+        rows = []
+    require(all(len(cells) == len(KIND_HEADERS) for cells in rows), "Incomplete KIND listing history row")
     if len(parser.rows) > 3000 or "최대 3000건까지 다운로드 됩니다" in table[1]:
         require(allow_limit, "KIND listing history excerpt is incomplete")
         return None
     result = []
-    for name, code, day, listing_type, group, *_ in parser.rows[1:]:
+    for name, code, day, listing_type, group, *_ in rows:
         require(re.fullmatch(r"[0-9A-Z]{6}", code) and start <= _date(day) <= end,
                 "KIND listing history has an invalid code or date")
         result.append((code, market, _date(day), listing_type, group, name, response.evidence.receipt))
