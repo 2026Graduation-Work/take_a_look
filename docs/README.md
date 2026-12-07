@@ -29,6 +29,8 @@
 | [security/2026-10-audit.md](security/2026-10-audit.md) | 권한 기준선 감사 |
 | [ops/free-tier-budget.md](ops/free-tier-budget.md) | 무료 한도 예산표와 주간 감시 기준(2027-02-01까지) |
 | [ops/backups.md](ops/backups.md) | 백업 위치와 규칙 |
+| [perf/2026-12-baseline.md](perf/2026-12-baseline.md) | 성능과 사용량 기준선(2026-12): 네트워크, Supabase 쿼리와 RLS, Vercel 사용량 출처, 서빙 단계 시간, 디스크 |
+| [design/mobile-audit-1206.md](design/mobile-audit-1206.md) | 모바일, 태블릿 화면 점검: 터치 수, 첫 화면 점유, 누름 영역, 다크패턴 점검표 |
 | [stock-master-rules.md](stock-master-rules.md) | 종목 마스터 위험 등급, 표시 규칙, 임계값 |
 | [disclosure-kinds.md](disclosure-kinds.md) | DART 공시 제목 유형표 |
 
