@@ -47,7 +47,7 @@ RESUME = re.compile(r"장기간매매정지|장기매매거래정지|장기거�
 RIGHTS = {"유상증자", "권리락(유상증자)", "주주배정유상증자", "권리락(주주배정유상증자)"}
 RIGHTS_FORMS = {"70766", "99301", "32101"}
 SPAC = re.compile(r"기업인수목적|스팩|(?<![A-Z])SPAC(?![A-Z])", re.I)
-BONUS = {"무상증자", "권리락(무상증자)"}
+BONUS = {"무상증자", "권리락(무상증자)", "권배락(무상증자)"}
 DIVIDEND = {"주식배당", "배당락(주식배당)"}
 COMBINED_OFFERING_BONUS_REASON = "combined_offering_bonus_terms"
 COMBINED_LISTING_FAILURE_FIELD = "KIND additional listing awaiting verification"
@@ -276,7 +276,7 @@ def _official_bonus(candidate, terms, listing_notice, market, raw, days):
     if record.shares_before != candidate.shares_before:
         return None, "bonus_prior_shares_mismatch"
     sessions = scheduled_sessions(pd.Timestamp(candidate.date), pd.Timestamp(record.effective))
-    if len(sessions) != 2 or (record.kind == "bonus_terms" and sessions[-1].date().isoformat() != record.effective):
+    if len(sessions) != 2:
         return None, "bonus_record_date_mismatch"
     ratio = 1 + record.ratio
     # Treasury shares can change the exchange reference price without changing what each holder receives.

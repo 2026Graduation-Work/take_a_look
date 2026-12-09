@@ -1863,5 +1863,185 @@
     "final": true,
     "url": "https://kind.krx.co.kr/external/2025/09/11/000116/20250911000288/68151.htm",
     "archive_receipt": "60498e5aafffebc6b03ddfa6084d95e62f7e3a7efa4e5f0fdffcc4e58933d1f2"
+  },
+  "20191226000491": {
+    "company": "종근당",
+    "company_id": "18575",
+    "title": "권배락 기준가격 안내",
+    "form": "99302",
+    "document_no": "20191226002211",
+    "family": [
+      "20191226002211"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2019/12/26/000491/20191226002211/99302.htm",
+    "sha256": "73010e486ff6cc29d0ea8d0ad4c1944aefa9118e19e37924eefec1133ff212be",
+    "archive_receipt": "24c3ca1819eb7cf7b65d475450b8a88b0d4b8a0230a016fc673ad22ffc574788",
+    "charset": "utf-8"
+  },
+  "20191212000357": {
+    "company": "종근당",
+    "company_id": "18575",
+    "title": "무상증자결정",
+    "form": "11307",
+    "document_no": "20191212001003",
+    "family": [
+      "20191212001003"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2019/12/12/000357/20191212001003/11307.htm",
+    "sha256": "3725cf1be739c9e9d6e457cea220455dab0285fc7c1cc7fc67c19eeff1f096b1",
+    "archive_receipt": "9278803b4471b473191d359c2cd8529ce33a1fdc3ab5a80145d7ae3a5557e77d",
+    "charset": "utf-8"
+  },
+  "20200120000095": {
+    "company": "종근당",
+    "company_id": "18575",
+    "title": "추가상장(무상증자)",
+    "form": "68154",
+    "document_no": "20200120000186",
+    "family": [
+      "20200120000186"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2020/01/20/000095/20200120000186/68154.htm",
+    "sha256": "758b61891cff8d257df351d022001111f423ae9927ae2d4f1a1afaec995ec304",
+    "archive_receipt": "6bfffa34689a54fd694275f9950d5c80bdc38a92e4fda7de2d2e1e25d10e707b",
+    "charset": "utf-8"
+  },
+  "20191226000497": {
+    "company": "한미약품",
+    "company_id": "12894",
+    "title": "권배락 기준가격 안내",
+    "form": "99302",
+    "document_no": "20191226002177",
+    "family": [
+      "20191226002177"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2019/12/26/000497/20191226002177/99302.htm",
+    "sha256": "cae05c18009aa6bc2254a817597dd9fb1550b01c120e33e7d87f6cf3655fa325",
+    "archive_receipt": "f5c8d344c9d8f9e6fc2bd43961e825f93110f09c1a71102b6860ed2f4c939796",
+    "charset": "utf-8"
+  },
+  "20191212000533": {
+    "company": "한미약품",
+    "company_id": "12894",
+    "title": "무상증자결정",
+    "form": "11307",
+    "document_no": "20191212001388",
+    "family": [
+      "20191212001388"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2019/12/12/000533/20191212001388/11307.htm",
+    "sha256": "f4d48bdf38efeebb0397834cb0a28acb0a2f3cf3fa9716d5d50e6e3213f4d08a",
+    "archive_receipt": "64b286e3b83d19ebdf874929bb890d678eb9d9672094cee20e491a9e047e4cd1",
+    "charset": "utf-8"
+  },
+  "20200120000099": {
+    "company": "한미약품",
+    "company_id": "12894",
+    "title": "추가상장(무상증자)",
+    "form": "68154",
+    "document_no": "20200120000191",
+    "family": [
+      "20200120000191"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2020/01/20/000099/20200120000191/68154.htm",
+    "sha256": "81c938b1fe7deadc16f32bfe5c520e6771d0db6baeb297bc5f1c2270fb0a6b47",
+    "archive_receipt": "d65ad4f0abded7f05ec9ce79db0ccb72d8c7da6a018e8906063e6ed34f51b221",
+    "charset": "utf-8"
+  },
+  "20201228000491": {
+    "company": "한미사이언스",
+    "company_id": "00893",
+    "title": "권배락 기준가격 안내",
+    "form": "99302",
+    "document_no": "20201228001977",
+    "family": [
+      "20201228001977"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2020/12/28/000491/20201228001977/99302.htm",
+    "sha256": "c1c74e62859edb642c953a7266c2f88fe5a10941ee128c133a7dd6c98170135b",
+    "archive_receipt": "e28846c055996a0ec9afdaa7ee8081beee66ac6dc7611a5dc34e78821e05c2be",
+    "charset": "utf-8"
+  },
+  "20201215000501": {
+    "company": "한미사이언스",
+    "company_id": "00893",
+    "title": "무상증자결정",
+    "form": "11307",
+    "document_no": "20201215001147",
+    "family": [
+      "20201215001147"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2020/12/15/000501/20201215001147/11307.htm",
+    "sha256": "93e2822ee37ca616265e4b9017cbf919433ee2e73c5fd043c93285ac7ba7092e",
+    "archive_receipt": "3032fa700989172f358e20e16ae3dbf5900063199401a985f93c4f76017b0507",
+    "charset": "utf-8"
+  },
+  "20210119000106": {
+    "company": "한미사이언스",
+    "company_id": "00893",
+    "title": "추가상장(무상증자)",
+    "form": "68154",
+    "document_no": "20210119000218",
+    "family": [
+      "20210119000218"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2021/01/19/000106/20210119000218/68154.htm",
+    "sha256": "d433e9a49182ca985123f456655900dd9b83d7b6c238fb0049981ffbb9f41861",
+    "archive_receipt": "01308193eac0de539194a7c145e77805232b8ebbd0ff6c4a943eaa38b8327d64",
+    "charset": "utf-8"
+  },
+  "20221227000755": {
+    "company": "종근당",
+    "company_id": "18575",
+    "title": "권배락 기준가격 안내",
+    "form": "99302",
+    "document_no": "20221227002838",
+    "family": [
+      "20221227002838"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2022/12/27/000755/20221227002838/99302.htm",
+    "sha256": "00bf336b815a24c6c33ad78cac689add7fdc40f6f95baa6f6ad7e7028798ecd0",
+    "archive_receipt": "883fbddafece6bc8e469846e74421cbe4f5dc3fecf71125e7649fb00854492a4",
+    "charset": "utf-8"
+  },
+  "20221208000240": {
+    "company": "종근당",
+    "company_id": "18575",
+    "title": "무상증자결정",
+    "form": "11307",
+    "document_no": "20221208000813",
+    "family": [
+      "20221208000813"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2022/12/08/000240/20221208000813/11307.htm",
+    "sha256": "3cc599ad5f3cb87206df4e8f51ea9a289210ca0fc3177cbbb9f719190d661cae",
+    "archive_receipt": "72c81ec7c63eb759ba969fac0e1c9112411d19dc87e005392a64de3c61ac2a8a",
+    "charset": "utf-8"
+  },
+  "20230118000074": {
+    "company": "종근당",
+    "company_id": "18575",
+    "title": "추가상장(무상증자)",
+    "form": "68154",
+    "document_no": "20230118000087",
+    "family": [
+      "20230118000087"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2023/01/18/000074/20230118000087/68154.htm",
+    "sha256": "a9b80dffbe2a456565414d6eaa7599daad332df031e201ed946577c200ce74f4",
+    "archive_receipt": "5bf369497f0083ca054c406c1c1d7eb33c427522ba234036b441805875172d92",
+    "charset": "utf-8"
   }
 }
