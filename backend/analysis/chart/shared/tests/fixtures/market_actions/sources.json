@@ -1848,5 +1848,20 @@
     "final": true,
     "url": "https://kind.krx.co.kr/external/2021/08/23/000265/20210823000946/68154.htm",
     "archive_receipt": "9e2a453b8787f175cedf840accf663c28ad9f813ccb45940949a0f75ad9f00dd"
+  },
+  "20250911000116": {
+    "company": "KBI동양철관",
+    "company_id": "00897",
+    "title": "상장안내(액면병합/상호변경)",
+    "form": "68151",
+    "charset": "utf-8",
+    "sha256": "4ddbd66e0ae9e1ea9dd703cfd319de2dd64c484010d4f8f4faf43867bc83a3cc",
+    "document_no": "20250911000288",
+    "family": [
+      "20250911000288"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2025/09/11/000116/20250911000288/68151.htm",
+    "archive_receipt": "60498e5aafffebc6b03ddfa6084d95e62f7e3a7efa4e5f0fdffcc4e58933d1f2"
   }
 }

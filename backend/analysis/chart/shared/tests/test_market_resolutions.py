@@ -939,6 +939,57 @@ def test_official_single_class_par_value_reduction_keeps_its_existing_form():
     )
 
 
+def test_official_consolidation_counts_only_the_share_unit_change_alongside_rename():
+    security = SecurityKey("008970", "KR7008970006", "1977-03-05", None, "KOSPI", "common")
+    listing, rename = actual_notices(security, "20250911000116", aliases=("KBI동양철관",))
+    assert (listing.facts.kind, listing.facts.par_before, listing.facts.par_after,
+            listing.facts.shares_before, listing.facts.shares_after) == (
+        "listing", 500, 1000, 159_801_815, 79_900_907,
+    )
+    raw = bars(security, [
+        ("2025-09-11", 0, 0, 0, 1415, 0, 0, 0, 159_801_815),
+        ("2025-09-12", 3235, 3535, 3205, 3215, 385, 15_964_521, 53_006_255_405, 79_900_907),
+    ])
+    event, = resolve(security, raw, [listing, rename], coverage_complete=True).resolutions
+    assert (event.kind, event.price_factor, event.volume_factor, event.review) == (
+        Resolution.UNIT_CHANGE, 2, Fraction(1, 2), False,
+    )
+    assert (rename.facts.kind, rename.facts.effective, rename.facts.renamed_company) == (
+        "rename", "2025-09-12", "kbi동양철관",
+    )
+
+
+@pytest.mark.parametrize("old,new", [
+    ("변경상장일 : 2025년09월12일\n⑥ 변경사유 : 주주총회결의",
+     "변경상장일 : 2025년09월15일\n⑥ 변경사유 : 주주총회결의"),
+    ("보통주 표준코드:KR7008970006 (단축코드:A008970)", "보통주 표준코드:KR7006121008 (단축코드:A008970)"),
+    ("보통주 표준코드:KR7008970006 (단축코드:A008970)", "보통주 표준코드:KR7008970006 (단축코드:A008971)"),
+    ("보통주 표준코드:KR7008970006 (단축코드:A008970)", "우선주 표준코드:KR7008970006 (단축코드:A008970)"),
+    ("케이비아이동양철관보통주(영문명:", "케이비아이동양철관우선주(영문명:"),
+    ("동양철관(영문약명: DongyangStlPipe)", "다른회사(영문약명: DongyangStlPipe)"),
+    ("KBI동양철관(영문약명:", "동양철관(영문약명:"),
+    ("KBI동양철관(영문약명: KBI DONG YANG STEEL PIPE)", "KBI동양철관(영문약명: OTHER COMPANY)"),
+    ("- 기명식 보통주  79,900,907주", "- 기명식 보통주  79,900,908주"),
+    ("- 기명식 보통주  79,900,907주", "- 기명식 보통주  79,900,907주 → 79,900,908주"),
+    ("② 1주의 금액 : 1,000원", "② 1주의 금액 : 2,000원"),
+])
+def test_official_consolidation_rename_requires_matching_names_and_share_units(old, new):
+    filing, form, body = official_body("20250911000116")
+    assert body.body.count(old.encode()) == 1
+    altered = replace(body, body=body.body.replace(old.encode(), new.encode(), 1))
+    with pytest.raises(DisclosureError, match="KIND consolidation name change"):
+        parse_notice(filing, form, altered)
+
+
+@pytest.mark.parametrize("rename_heading,final", [("변경상장", True), ("변경상장(상호변경)", False)])
+def test_official_consolidation_requires_final_explicit_rename_heading(rename_heading, final):
+    filing, form, body = official_body("20250911000116")
+    altered = replace(body, body=body.body.replace("변경상장(상호변경)".encode(), rename_heading.encode(), 1), final=final)
+    listing, meeting = parse_notice(filing, form, altered)
+    assert listing.kind == "listing"
+    assert (meeting.kind, meeting.reason, meeting.renamed_company) == ("listing", "주주총회결의", None)
+
+
 def test_official_split_binds_per_round_dates_to_both_real_security_paths():
     filing, form, raw = official_body("20170515000565")
     common = SecurityKey("013360", "KR7013360003", "1989-12-02", None, "KOSPI", "common")

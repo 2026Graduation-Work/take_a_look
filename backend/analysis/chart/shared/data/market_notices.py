@@ -661,6 +661,32 @@ def _verify_warrant_change(text):
     require(len(set(isins)) == len(set(codes)) == 2, "KIND warrant-only identifiers are duplicated")
 
 
+def _consolidation_rename(block, listing, rename):
+    old, label, new, new_english, old_short, new_short, new_short_english, quantity = one(
+        rf"①\s*구분\(변경전\s*→\s*변경후\)\s+㉮\s*상장종목\(영문명\)\s*-\s*"
+        rf"([^()]+?)(?P<label>{CLASS})\(영문명:[^()]+\)\s*→\s*([^()]+?)(?P=label)\(영문명:([^()]+)\)\s+"
+        r"㉯\s*상장종목약명\(영문약명\)\s*-\s*([^()]+)\(영문약명:[^()]+\)\s*→\s*"
+        r"([^()]+)\(영문약명:([^()]+)\)\s+"
+        rf"㉰\s*주식의\s*종류와\s*수\s*-\s*기명식\s*(?P=label)\s*({NUMBER})주\s+②",
+        block,
+        "KIND consolidation name change is ambiguous",
+    )
+    old_name = normal_company(rename.company)
+    new_short_name = normal_company(new_short)
+    require(old_name == normal_company(listing.company) == normal_company(old) == normal_company(old_short)
+            and normal_company(new) not in {"", old_name} and new_short_name not in {"", old_name}
+            and new_english.strip() and normal_company(new_english) == normal_company(new_short_english),
+            "KIND consolidation name change names differ")
+    require((rename.code, rename.isin, rename.effective, label) ==
+            (listing.code, listing.isin, listing.effective, listing.share_label)
+            and rename.share_label == label
+            and rename.shares_before is None and rename.added_shares is None and rename.par_before is None
+            and rename.shares_after == listing.shares_after == _integer(quantity)
+            and rename.par_after == listing.par_after and listing.par_after is not None,
+            "KIND consolidation name change differs from the share unit listing")
+    return replace(rename, kind="rename", renamed_company=new_short_name)
+
+
 def _listed_text(html, form, *, final):
     text = _document_text(html)
     if form == "68155" and re.match(r"^◎\s*[^◎]+?\s+신주인수권증권\s+변경상장\s+①", text):
@@ -754,12 +780,19 @@ def _listed_text(html, form, *, final):
                         old, new = old[:-1], new[:-1]
                     if old == normal_company(company) and old != new:
                         renamed = new
-            sections.append(NoticeSection(len(sections) + 1, kind, company, label, day, reason,
-                                          code=identity["code"], isin=identity["isin"], shares_before=before,
-                                          shares_after=after, added_shares=delta,
-                                          par_before=_integer(par[0][0]) if par and par[0][1] else None,
-                                          par_after=_integer(par[0][1] or par[0][0]) if par else None,
-                                          renamed_company=renamed))
+            section = NoticeSection(len(sections) + 1, kind, company, label, day, reason,
+                                    code=identity["code"], isin=identity["isin"], shares_before=before,
+                                    shares_after=after, added_shares=delta,
+                                    par_before=_integer(par[0][0]) if par and par[0][1] else None,
+                                    par_after=_integer(par[0][1] or par[0][0]) if par else None,
+                                    renamed_company=renamed)
+            if (form == "68151" and final and len(blocks) == 2 and len(sections) == 1
+                    and sections[0].reason == "액면병합" and reason == "주주총회결의"
+                    and re.match(r"^.+?\s+변경상장\(액면병합\)\s+①", blocks[0])
+                    and re.match(r"^.+?\s+변경상장\(상호변경\)\s+①", block)):
+                require(len(identities) == 1, "KIND consolidation name change security is ambiguous")
+                section = _consolidation_rename(block, sections[0], section)
+            sections.append(section)
     require(sections, "KIND document has no supported listing section")
     if correction:
         require(len(sections) == 1 and sections[0].effective == official_date(correction[2]),
