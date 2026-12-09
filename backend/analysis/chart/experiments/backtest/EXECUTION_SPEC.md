@@ -2,6 +2,8 @@
 
 [local_execution.py](local_execution.py)의 `simulate`가 따르는 규칙이다. 규칙마다 손으로 계산한 시나리오가 [test_execution_policies.py](../tests/test_execution_policies.py)에 있다. 규칙을 바꾸면 이 문서와 해당 시나리오를 함께 고친다.
 
+2026-12-09에 배정 신주인수권을 청약·매도하지 않는 정책을 정했다. 대안, 선택 이유와 결정 항목은 [신주인수권 미사용 기록](RIGHTS_POLICY.md)에 있다. 권리 계좌 장부의 구현·검증은 아직 완료되지 않았다. 아래 현재 실행 규칙이나 기존 성과에 이 정책이 이미 적용됐다고 해석하지 않는다.
+
 ## 1. 신호와 기준
 
 - **종목 선택**: 매일 점수(`score_column`) 상위 `top_n`개를 고른다. 실험 설정은 점수 문턱 `prob_threshold`를 0.0으로 두어, 확률의 절대 크기가 아니라 순서만 쓴다.
