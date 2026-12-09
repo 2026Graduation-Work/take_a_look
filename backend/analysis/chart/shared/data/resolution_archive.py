@@ -101,7 +101,8 @@ def notice_facts_columns(facts):
               "SharesAfter": "shares_after", "AddedShares": "added_shares", "Ratio": "ratio",
               "Listing": "listing", "PreviousMarket": "previous_market", "PreviousClose": "previous_close",
               "PaidRecordDate": "paid_record_date", "PaidListing": "paid_listing"}
-    return {key: getattr(facts, attribute) for key, attribute in fields.items()}
+    return {**{key: getattr(facts, attribute) for key, attribute in fields.items()},
+            "ContinuedHalt": True if facts.continued_halt else None}
 
 
 def _official_body(archive, filing, document, form, refs):

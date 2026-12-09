@@ -16,11 +16,22 @@ from .kind_market import EXCHANGE
 
 CLASS = r"(?:보통주식?|[0-9]*우선주식?[A-Z]?|종류주식[0-9]*)"
 OTHER_INSTRUMENT = re.compile(r"\b(?:ETF|ETN|ELW)\b|상장지수(?:펀드|증권)|주식워런트증권|신주인수권증[서권]", re.I)
+RELATED_NOTICES = re.compile(r"\*\s*관련\s*공시")
 DAY = r"(?:\d{4}년\s*\d{1,2}월\s*\d{1,2}일|\d{4}[.-]\d{2}[.-]\d{2})"
 NUMBER = r"[+-]?[\d,]+"
 IDENTITY = (
     rf"(?:(?P<class>{CLASS})\s+)?표준코드\s*:\s*(?P<isin>[A-Z]{{2}}[0-9A-Z]{{9}}[0-9])"
     r"\s*\(\s*단축코드\s*:\s*A(?P<code>[0-9A-Z]{6})\s*\)"
+)
+LISTING_HALT_TAIL = re.compile(
+    rf"\s*코드\s*▶\s*{IDENTITY}\s*▶\s*업종코드\s*:\s*\d{{2}}-\d{{2}}-\d{{2}}"
+    r"(?:\s+⑩\s*의무보유\s*관련\s*사항"
+    rf"(?:\s*▶\s*의무보유대상자\s*:\s*[^▶①-⑳:*※]+?\s+의무보유\s*대상주식수\s*:"
+    rf"\s*\(변경전\)\s*{NUMBER}주\s*→\s*\(변경후\)\s*{NUMBER}주"
+    r"\s+의무보유대상기간\s*:\s*\d{4}\.\d{2}\.\d{2}\s*~\s*\d{4}\.\d{2}\.\d{2})+)?"
+    r"\s+\*\s*동사의\s*주권은\s*상장폐지사유\s*해소를\s*위해\s*"
+    r"'\d{2}\.\d{2}\.\d{2}까지\s*개선기간을\s*부여받았으며,\s*"
+    r"이에\s*따라\s*동사\s*발행\s*주권의\s*매매거래정지는\s*지속되고\s*있음을\s*알려드립니다\.?"
 )
 CLASS_RELISTING = (
     r"^◎\s*(.+?)\s+(?:보통)?주권\s+재상장(?:\s+내역\((?:재상장-)?인적분할\)"
@@ -126,6 +137,7 @@ class NoticeSection:
     renamed_company: str | None = None
     paid_record_date: str | None = None
     paid_listing: str | None = None
+    continued_halt: bool = False
 
 
 @dataclass(frozen=True)
@@ -277,6 +289,10 @@ def _price_table(form, spec, rows):
         reason += f" · {note}"
     if form == "99409" and re.search(r"감자|자본감소|분할|합병", note):
         reason = "재개 관련 종전 회사 조치 검토"
+    continued_halt = form == "99328" and reason == "자본감소" and bool(re.fullmatch(
+        r"동사\s*주권은\s*향후\s*매매거래정지\s*해제에\s*대한\s*추가\s*안내시점까지\s*매매거래정지가\s*계속됨\.?",
+        RELATED_NOTICES.split(note, maxsplit=1)[0].strip(),
+    ))
     previous_prices = re.findall(r"(코넥스|코스닥|유가증권)시장에서의\s*최종.*?종가\s*\(([\d,]+)원\)", note)
     require(len(previous_prices) <= 1, "KIND former market reference is ambiguous")
     previous_market = previous_close = None
@@ -299,7 +315,8 @@ def _price_table(form, spec, rows):
             require(low <= evaluation <= high and any("최초가격이기준가격이됨" in _compact(" ".join(row)) for row in rows),
                     "Invalid KIND opening auction range or method")
             sections.append(NoticeSection(index, "auction", company, values[0], day, reason,
-                                          evaluation=evaluation, low=low, high=high, **identity))
+                                          evaluation=evaluation, low=low, high=high, continued_halt=continued_halt,
+                                          **identity))
         else:
             require(form not in {"99323", "99360", "99362", "99403"}, "KIND opening auction fields are missing")
             base = fields.get("기준가격(원)") or fields.get("기준가격")
@@ -773,6 +790,9 @@ def _listed_text(html, form, *, final):
         require(len(par) <= 1, "KIND listing face value is ambiguous")
         identities = list(re.finditer(IDENTITY, block))
         require(identities, "KIND text listing lacks exact security identifiers")
+        continued_halt = (form == "68155" and section_type == "변경상장" and reason == "감자(주식병합)"
+                          and len(identities) == 1
+                          and bool(LISTING_HALT_TAIL.fullmatch(block.partition("⑨")[2])))
         quantity_field = (one(r"①\s*주식의\s*종류와\s*수\s*:?\s*(.+?)\s+②", block,
                               "KIND additional listing share quantities are missing") if form == "68154" else block)
         for identity in identities:
@@ -818,7 +838,7 @@ def _listed_text(html, form, *, final):
                                     shares_after=after, added_shares=delta,
                                     par_before=_integer(par[0][0]) if par and par[0][1] else None,
                                     par_after=_integer(par[0][1] or par[0][0]) if par else None,
-                                    renamed_company=renamed)
+                                    renamed_company=renamed, continued_halt=continued_halt)
             if (form == "68151" and final and len(blocks) == 2 and len(sections) == 1
                     and sections[0].reason == "액면병합" and reason == "주주총회결의"
                     and re.match(r"^.+?\s+변경상장\(액면병합\)\s+①", blocks[0])

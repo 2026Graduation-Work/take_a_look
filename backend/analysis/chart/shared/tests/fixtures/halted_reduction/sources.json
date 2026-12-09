@@ -1,0 +1,98 @@
+{
+  "20231018000056": {
+    "issuer": "10114",
+    "exchange_submitter": "유가증권시장본부",
+    "title": "변경상장(감자(주식병합))",
+    "published": "2023-10-18",
+    "form": "68155",
+    "document": "20231018000117",
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2023/10/18/000056/20231018000117/68155.htm",
+    "family": [
+      "20231018000117"
+    ],
+    "evidence": {
+      "daily_list": {
+        "sha256": "4375d2460504043843cdbd94b48be9987113c5a81e8b374f179877a45231f844",
+        "receipt": "35985ccf50c3c5ecebe5053cab6c4385850ec19535e9166ea18ae38cd8be0c2c"
+      },
+      "viewer": {
+        "sha256": "0819b577cdf4698150bc6465ff2e18dd5bcd02c16433f9af9f3f17f19225702a",
+        "receipt": "00ba612b83af9d15298a5c16570be474b9f5ce6bb78481d0b837ba9369918d63"
+      },
+      "route": {
+        "sha256": "b1b0cc43869af2501a85e39ed5638613f27223b5aebb63505a651acc5170b0d7",
+        "receipt": "3c205eff8d8f7e7ded679d7577768d973b054e646f21bbcd1adbe58657818c21"
+      },
+      "body": {
+        "sha256": "6f7c32a697485130fc85a3a5bd716540aba91cb4fb8f224489137b560ea1a70d",
+        "receipt": "125aebf72e341cb6a7f780c94e03a3828fb4ccefd2077017e66733ac6e353d4c"
+      }
+    },
+    "charset": "utf-8"
+  },
+  "20231020000410": {
+    "issuer": "10114",
+    "exchange_submitter": "유가증권시장본부",
+    "title": "자본감소에 따른 기준가격결정방법 안내",
+    "published": "2023-10-20",
+    "form": "99328",
+    "document": "20231020001144",
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2023/10/20/000410/20231020001144/99328.htm",
+    "family": [
+      "20231020001144"
+    ],
+    "evidence": {
+      "daily_list": {
+        "sha256": "feb6419e01791c1b7e8c5664187c15910f215d6214f387cf2fd3692d0d87c03a",
+        "receipt": "df7cc354767f81de6fd3c9b3af0a91aff84929bcfee6e81a14f5aa1181186e65"
+      },
+      "viewer": {
+        "sha256": "a899c29571af93fb6f7b0b4f53814c3b2a8a8df3112cf7c003ccb71a02987eca",
+        "receipt": "83e16da2809ca8bb03e2625c555745ac6f2e64c3aa429fd7701a27632d6390f4"
+      },
+      "route": {
+        "sha256": "78e169cbf03cad5d250c6e4e172fd79da4f060e3514e4243a28031c1b8176ead",
+        "receipt": "bcbce5703122fee4b1b366c7beb2829a48921f0c6360c1a2ca24742aee3e1c0c"
+      },
+      "body": {
+        "sha256": "c1c41679b4c29b0a057618340bf7d513fca64bf62885bc4096ba0e0803339cfa",
+        "receipt": "78499016401351db58e942df9a82e3a1afbc4a6d966951e80f504d6bf1c69dc5"
+      }
+    },
+    "charset": "utf-8"
+  },
+  "20250109000766": {
+    "issuer": "10114",
+    "exchange_submitter": "유가증권시장본부",
+    "title": "매매거래재개 기준가격결정방법 안내",
+    "published": "2025-01-09",
+    "form": "99409",
+    "document": "20250109001673",
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2025/01/09/000766/20250109001673/99409.htm",
+    "family": [
+      "20250109001673"
+    ],
+    "evidence": {
+      "daily_list": {
+        "sha256": "2eb18c5c35a10bf7bd38154778db59d930de014220e5d9aa593ebaf9d8009753",
+        "receipt": "db7bd2513b8dad8811e8ef1d47048302463e1819a9f726d7d673ac4bf2bd30f5"
+      },
+      "viewer": {
+        "sha256": "901acf830f38a6a2e0db109e709eb107c0b929c3007c57db23e502aeb9a5fbf0",
+        "receipt": "ba7a1fb1625ec9eaef6f7f641c0e804f896920a73593586107e86e2675a296f7"
+      },
+      "route": {
+        "sha256": "26d323c4ace80f915f16453ca99e78a283aebd92668037a1e91fb77b82457ed0",
+        "receipt": "cf1da1eebd5c34827694c5c54b4ea8b21540d1d340c99e11779ce780406732d0"
+      },
+      "body": {
+        "sha256": "01a5c36b93523c455f96c6a174d4b04076dd6a848430faf52700cfa6e19652dd",
+        "receipt": "b22d4137586856d999aa25de356af82e0c77a97844e19b6ea75c62e935deb1a8"
+      }
+    },
+    "charset": "utf-8"
+  }
+}

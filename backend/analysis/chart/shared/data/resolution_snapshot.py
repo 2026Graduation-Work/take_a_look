@@ -51,7 +51,8 @@ CANDIDATE_COLUMNS = SECURITY_COLUMNS + ["Date", "PrevDate", "PrevClose", "BasePr
 NOTICE_COLUMNS = SECURITY_COLUMNS + ["AcptNo", "FormId", "Section", "Published", "AppliedDate", "Title", "Kind",
                                     "Reason", "BasePrice", "EvaluationPrice", "Low", "High", "ParBefore", "ParAfter",
                                     "SharesBefore", "SharesAfter", "AddedShares", "Ratio", "Listing", "Sha256",
-                                    "Evidence", "DocNo", "Family", "Final", "PreviousMarket", "PreviousClose", "PaidRecordDate", "PaidListing"]
+                                    "Evidence", "DocNo", "Family", "Final", "PreviousMarket", "PreviousClose",
+                                    "PaidRecordDate", "PaidListing", "ContinuedHalt"]
 RESOLUTION_COLUMNS = SECURITY_COLUMNS + ["Date", "Resolution", "PriceFactor", "VolumeFactor", "Evidence", "Reason", "Review", "FailedCheck"]
 CONFIRMATION_COLUMNS = SECURITY_COLUMNS + ["Date", "OfficialURL", "FormId", "Section", "Ratio"]
 REVIEW_COLUMNS = ["Code", "Date", "PrevClose", "BasePrice", "SharesBefore", "SharesAfter", "NearbyNotices", "Reason", "FailedCheck"]
@@ -104,6 +105,12 @@ def _csv(path, columns, *, optional=()):
         for row in reader:
             require(None not in row and None not in row.values(), f"Invalid ledger row: {path.name}")
             yield {**dict.fromkeys(optional, ""), **row}
+
+
+def _notice_rows(path):
+    for row in _csv(path, NOTICE_COLUMNS, optional=("PaidRecordDate", "PaidListing", "ContinuedHalt")):
+        require(row["ContinuedHalt"] in {"", "True"}, "Invalid KIND continued halt evidence")
+        yield row
 
 
 def _insert(mapping, key, value):
@@ -459,7 +466,7 @@ def _load_tables(folder, manifest):
         _insert(candidates, (security, day), Candidate(security, day, prev, *quantities, _bool(row["Paused"])))
     notice_refs, merger_refs, combined_terms = {}, defaultdict(dict), {}
     final_claims, final_sections = [], defaultdict(set)
-    for row in _csv(folder / "notices.csv", NOTICE_COLUMNS, optional=("PaidRecordDate", "PaidListing")):
+    for row in _notice_rows(folder / "notices.csv"):
         security = _security(row)
         accession, form, section = row["AcptNo"], row["FormId"], int(row["Section"])
         published, applied = _day(row["Published"]), _day(row["AppliedDate"])
