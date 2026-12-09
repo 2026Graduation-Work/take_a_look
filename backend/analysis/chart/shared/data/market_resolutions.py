@@ -465,8 +465,17 @@ def _kind_reduction(candidate, prices, listings, market, raw, at):
     if (listed.shares_before not in {None, candidate.shares_before}
             or listed.shares_after != candidate.shares_after):
         return None, "reduction_notice_shares_mismatch"
-    if (auction.low is None or auction.high is None or not auction.low <= candidate.base_price <= auction.high
-            or raw.RawOpen.iloc[at] != candidate.base_price or raw.RawVolume.iloc[at] <= 0):
+    if auction.low is None or auction.high is None or not auction.low <= candidate.base_price <= auction.high:
+        return None, "reduction_opening_auction_mismatch"
+    if auction.continued_halt or listed.continued_halt:
+        if not (auction.continued_halt and listed.continued_halt and _reason(listings[0]) == "감자(주식병합)"
+                and listed.shares_before == candidate.shares_before and factor > 1
+                and auction.evaluation == candidate.base_price == candidate.prev_close * factor
+                and raw.iloc[at - 1:at + 1][["RawOpen", "RawHigh", "RawLow", "RawVolume", "Amount", "RawChange"]]
+                .eq(0).all().all()):
+            return None, "reduction_continued_halt_mismatch"
+        return factor, ""
+    if raw.RawOpen.iloc[at] != candidate.base_price or raw.RawVolume.iloc[at] <= 0:
         return None, "reduction_opening_auction_mismatch"
     return factor, ""
 
@@ -589,7 +598,9 @@ def _resolve_day(security, raw, days, at, candidate, action, notices, terms, all
         reduction_factor, failed_check = _kind_reduction(candidate, prices, listings, market, raw, at)
         if reduction_factor is not None:
             kind = Resolution.REFERENCE_RESET if reduction_factor == 1 else Resolution.UNIT_CHANGE
-            return _result(security, day, kind, "official_kind_reduction_auction", final,
+            reason = ("official_kind_reduction_during_halt" if prices[0].facts.continued_halt
+                      else "official_kind_reduction_auction")
+            return _result(security, day, kind, reason, final,
                            factors=(reduction_factor, 1 / reduction_factor))
 
     if not nonfinal and len(prices) == 1:

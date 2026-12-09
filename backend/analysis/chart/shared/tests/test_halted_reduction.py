@@ -9,9 +9,10 @@ from pathlib import Path
 import pytest
 from experiments.dataset.census_actions import _notice_columns, _write_csv
 from shared.data.disclosures import DisclosureError, Evidence
+from shared.data.events import apply_events
 from shared.data.kind_market import KindBody, MarketFiling
 from shared.data.market_notices import NoticeError, SecurityKey, match_notice, parse_notice
-from shared.data.market_resolutions import Resolution
+from shared.data.market_resolutions import Resolution, adjustment_events
 from shared.data.resolution_snapshot import NOTICE_COLUMNS, _notice_rows
 from shared.tests.test_market_resolutions import bars, resolve
 
@@ -56,6 +57,20 @@ def reduction_event(notices, raw=None):
     return event
 
 
+def test_official_reduction_converts_share_units_during_a_continuing_halt():
+    notices = [match(*official_body(accession)) for accession in (LISTING, AUCTION)]
+    raw = official_bars()
+    result = resolve(INBIOGEN, raw, notices, coverage_complete=True)
+    event, = result.resolutions
+    assert (event.date, event.kind, event.price_factor, event.volume_factor, event.review, event.failed_check) == (
+        "2023-10-23", Resolution.UNIT_CHANGE, 20, Fraction(1, 20), False, "",
+    )
+    assert event.reason == "official_kind_reduction_during_halt"
+    adjusted = apply_events(raw, adjustment_events(result.resolutions))
+    assert adjusted.Close.tolist() == [9340, 9340]
+    assert adjusted[["Open", "High", "Low", "Volume", "Amount"]].eq(0).all().all()
+
+
 HALT_STATEMENT = "동사 주권은 향후 매매거래정지 해제에 대한 추가 안내시점까지 매매거래정지가 계속됨"
 
 
@@ -98,6 +113,27 @@ def test_other_share_class_cannot_prove_halted_reduction():
     with pytest.raises(NoticeError) as error:
         match(*altered_body(AUCTION, "보통주식</span>", "우선주식</span>"))
     assert error.value.failed_check == "notice_security_unresolved"
+
+
+@pytest.mark.parametrize("row,changes", [
+    (0, {"RawOpen": 467, "RawHigh": 467, "RawLow": 467, "RawVolume": 1, "Amount": 467}),
+    (0, {"Amount": 467}),
+    (1, {"ListedShares": 10_044_217}),
+    (1, {"RawClose": 9350}),
+    (1, {"RawChange": 10}),
+    (1, {"RawVolume": 1}),
+    (1, {"RawOpen": 9340}),
+    (1, {"RawOpen": 9340, "RawHigh": 9340, "RawLow": 9340, "RawVolume": 1, "Amount": 9340}),
+    (1, {"Amount": 9340}),
+])
+def test_nonmatching_raw_session_leaves_halted_reduction_for_review(row, changes):
+    notices = [match(*official_body(accession)) for accession in (LISTING, AUCTION)]
+    raw = official_bars()
+    raw.loc[row, list(changes)] = list(changes.values())
+    event = reduction_event(notices, raw)
+    assert (event.kind, event.price_factor, event.volume_factor, event.review) == (
+        Resolution.SEGMENT_BREAK, None, None, True,
+    )
 
 
 def test_reduction_with_an_observed_auction_still_uses_opening_trade():
