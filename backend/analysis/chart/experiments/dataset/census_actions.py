@@ -352,6 +352,7 @@ def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys
     parsed_sections = {}
     missing_merger_sources = set()
     pending_auctions, pending_families = [], []
+    deferred_structural, failed_auctions = {}, set()
     structural_reviews = defaultdict(list)
     supplemental, supplement_failures = defaultdict(dict), {}
     additions_by_issuer = defaultdict(list)
@@ -452,7 +453,7 @@ def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys
             require(form == "68155" and body.final, "KIND notice lacks verified listing sections")
             nonstock.append({"AcptNo": filing.accession, "DocNo": body.document_no, "FormId": form,
                              "Evidence": [asdict(ref) for ref in (filing.evidence, *acquired)]})
-        matched = []
+        matched, deferred = [], False
         securities = identity_by_company[issuer] if issuer else identity_universe
         for facts in sections:
             if (complete_identity and body.final and issuer and issuer not in unresolved_issuers
@@ -479,6 +480,7 @@ def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys
                 if not can_join_auction_identity(form, facts, body.final):
                     raise
                 pending_auctions.append((filing, form, facts, body, acquired, securities, structural, keys, affected, exc))
+                deferred = True
                 continue
             if notice.security not in keys:
                 if outside_merger_source:
@@ -486,7 +488,10 @@ def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys
                 continue
             parsed[notice.security].append(notice)
             matched.append(notice)
-        if structural and sections and not matched:
+        if structural and sections and not matched and deferred:
+            # Uncoded auctions bind after every listing witness is parsed; judge the filing then.
+            deferred_structural[filing.accession] = (filing, keys, affected, (filing.evidence, *acquired), form, body)
+        elif structural and sections and not matched:
             failed(filing, structural, keys, affected, (filing.evidence, *acquired),
                    NoticeError("structural_security_outside_windows",
                                "Official structural sections identify no security in these price windows"),
@@ -641,7 +646,14 @@ def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys
             parsed[notice.security].append(notice)
             verified[filing.accession].append(notice)
         except DisclosureError as exc:
+            failed_auctions.add(filing.accession)
             failed(filing, structural, keys, affected, (filing.evidence, *acquired), exc, form=form, body=body)
+    for accession, (filing, keys, affected, refs, form, body) in deferred_structural.items():
+        if not verified[accession] and accession not in failed_auctions:
+            failed(filing, True, keys, affected, refs,
+                   NoticeError("structural_security_outside_windows",
+                               "Official structural sections identify no security in these price windows"),
+                   form=form, body=body)
 
     for filing, structural, keys, affected, original_refs, target_refs, family, form, body, refs, supplemental_only in pending_families:
         try:

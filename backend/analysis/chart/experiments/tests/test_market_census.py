@@ -562,6 +562,24 @@ def test_uncoded_auction_before_price_capture_proves_only_identity(tmp_path, mon
     assert ledger.candidates == ledger.resolutions == ()
 
 
+def test_uncoded_auction_inside_price_window_binds_through_its_witness(tmp_path, monkeypatch):
+    # The later master name no longer matches the auction, so only the coded listing witness identifies it.
+    auction, listing = "20230130000673", "20230127000869"
+    use_archived_kind_bodies(monkeypatch, {"2023-01-27": (listing,), "2023-01-30": (auction,)},
+                            issuer="45014", submitter="유가증권시장본부")
+    snapshot, notices = freeze_kind_case(tmp_path, [
+        ("2023-01-31", "450140", "코오롱모빌리티그룹", "KOSPI", 3750, 4875, 3750, 4875, 1125, 12492132, 57562858300, 62777250),
+        ("2023-01-31", "45014K", "다른이름종류주", "KOSPI", 7280, 9460, 7280, 9460, 2180, 98108, 907502860, 2456120),
+    ], active=[], delisted=[
+        ("450140", "KR7450140009", "코오롱모빌리티그룹", "KOSPI", "주권", "2023/01/31", "2026/01/07", "보통주"),
+        ("45014K", "KR745014K018", "다른이름종류주", "KOSPI", "주권", "2023/01/31", "2026/01/07", "종류주권"),
+    ])
+    assert (notices.loc[auction, "Code"], notices.loc[auction, "ISIN"]) == ("45014K", "KR745014K018")
+    assert all(window["complete"] and not window["structural_documents_incomplete"]
+               for window in snapshot.coverage["windows"])
+    assert not any(row["AcptNo"] == auction for row in snapshot.coverage["failures"])
+
+
 def test_uncoded_new_listing_auction_uses_the_exact_preferred_section(tmp_path, monkeypatch):
     auction, listing = "20230130000673", "20230127000869"
     use_archived_kind_bodies(monkeypatch, {"2023-01-27": (listing,), "2023-01-30": (auction,)},
