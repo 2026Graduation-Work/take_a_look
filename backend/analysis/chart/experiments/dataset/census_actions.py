@@ -43,9 +43,7 @@ from shared.data.market_notices import (
     superseded_merger_facts,
 )
 from shared.data.market_resolutions import (
-    BONUS,
     COMBINED_LISTING_FAILURE_FIELD,
-    DIVIDEND,
     NoticeFailure,
     Resolution,
     ambiguous_final_documents,
@@ -72,6 +70,14 @@ from shared.data.resolution_snapshot import (
     _day,
     _security,
     kind_document_url,
+)
+from shared.data.subsidiary_scope import (
+    declares_subsidiary,
+    has_terms_title,
+    terms_candidates,
+    terms_table,
+    verify_issuer_name,
+    verify_terms_subject,
 )
 from shared.data.validation import KRX_RAW_COLUMNS
 from shared.io import atomic_json, canonical_hash, sha256
@@ -333,7 +339,8 @@ def _final_filing(client, referral, published, daily, issuer, *, correction_dail
 
 def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys, bounded,
                      unresolved_issuers=frozenset(), registered=frozenset(), daily=None, expected_days=None, identity_universe=None,
-                     raw_prices=None, acquire_supplements=False, correction_daily=None, correction_cutoff=None):
+                     raw_prices=None, acquire_supplements=False, correction_daily=None, correction_cutoff=None,
+                     subsidiary_scopes=None):
     by_name, by_code, by_company = defaultdict(set), defaultdict(set), defaultdict(set)
     for key, names in aliases.items():
         for name in names:
@@ -364,11 +371,7 @@ def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys
     def affected_candidates(filing, keys):
         if kind_topic(filing) != "terms":
             return [(key, candidate) for key in keys for candidate in candidates[key] if _in_scope(filing, candidate)]
-        reasons = DIVIDEND if "주식배당" in re.sub(r"\s+", "", filing.title) else BONUS
-        return [(key, candidate) for key in keys for candidate in candidates[key]
-                if abs((date.fromisoformat(candidate.date) - filing.published).days) <= 120
-                and any(notice.final and notice.facts.kind == "ex_price" and notice.facts.effective == candidate.date
-                        and re.sub(r"\s+", "", notice.facts.reason) in reasons for notice in parsed[key])]
+        return terms_candidates(filing, keys, candidates, parsed)
 
     def supplemental_failure(filing, refs, exc, targets, failure_record):
         check = ("combined_bonus_listing_source_missing" if isinstance(exc, KindUnavailable)
@@ -430,6 +433,8 @@ def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys
                 targets.values()) else "kind_notice"
             check = supplemental_failure(filing, refs, exc, targets, failure_record)
         failure_record.update(Stage=stage, FailedCheck=check)
+        if kind_topic(filing) == "terms" and final_accession is not None:
+            failure_record["FinalAcptNo"] = final_accession
         if outside:
             failure_record["OutsidePriceWindows"] = [_security_columns(key) for key in sorted(outside, key=str)]
             failure_record["VerifiedEffectiveDates"] = sorted({section.effective for section in sections})
@@ -508,6 +513,8 @@ def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys
             require(body.final, "KIND normal notice parser requires a final document")
             if filing.withdrawn or kind_withdrawal(filing.title):
                 raise NoticeError("correction_withdrawn", "KIND final disclosure is withdrawn or cancelled")
+            if declares_subsidiary(filing, form, body):
+                raise NoticeError("subsidiary_issuer_scope_unproved", "KIND subsidiary issuer and independent terms are unverified")
             bind(filing, form, body, acquired, issuer, keys, structural, affected)
         except (ValueError, OSError) as exc:
             parse_failures[accession] = exc
@@ -560,6 +567,108 @@ def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys
                 yield related
 
     ordered = sorted(filings, key=lambda row: (kind_topic(row) == "terms", row.published, row.accession))
+    scopes_by_accession = {}
+    terms_by_name, terms_by_issuer = defaultdict(list), defaultdict(list)
+    for filing in ordered:
+        if kind_topic(filing) == "terms" and daily and filing.published in daily:
+            terms_by_name[normal_company(filing.company)].append(filing)
+            terms_by_issuer[filing.company_id].append(filing)
+
+    def scope_filing(filing):
+        span = (daily or {}).get(filing.published) or (correction_daily or {}).get(filing.published)
+        require(span and client.dated_filing(span, filing.accession) == filing,
+                "KIND subsidiary proof requires the pinned daily disclosure row")
+
+    def scope_document(filing, body, refs):
+        scope_filing(filing)
+        return {"AcptNo": filing.accession, "Published": str(filing.published), "CompanyId": filing.company_id,
+                "DocNo": body.document_no, "Evidence": [asdict(ref) for ref in (filing.evidence, *refs)]}
+
+    def scope_chain(filing, form, body, refs, *, reporter, original=None):
+        final = scope_document(filing, body, refs)
+        if len(body.family) == 1:
+            require(original is None, "KIND subsidiary proof has an unexpected source document")
+            return [final], [filing]
+        require(len(body.family) == 2, "KIND subsidiary proof lacks its complete correction chain")
+        if original is None:
+            sources = []
+            for previous in terms_by_issuer[filing.company_id]:
+                if (previous.accession == filing.accession or previous.published > filing.published
+                        or not has_terms_title(previous, form, reporter=reporter)):
+                    continue
+                try:
+                    old_form, old, old_refs = client.document(previous, cache_only=True)
+                except (ValueError, OSError):
+                    continue
+                if old_form == form and not old.final and old.document_no in body.family:
+                    sources.append((previous, old, old_refs, None))
+            require(len(sources) == 1, "KIND subsidiary proof lacks a unique correction source")
+            original, = sources
+        previous, old, old_refs, referral = original
+        subject, _, _ = terms_table(previous, form, old, reporter=reporter)
+        require(previous.company_id == filing.company_id and previous.published <= filing.published
+                and subject == terms_table(filing, form, body, reporter=reporter)[0]
+                and not old.final and set(old.family) == set(body.family), "KIND subsidiary correction issuer or family differs")
+        if referral is None:
+            referral = client.final_referral(previous, old, old_refs, cache_only=True)
+            require(client.document(filing, expected=referral, cache_only=True) == (form, body, refs),
+                    "KIND subsidiary correction route differs")
+        return [scope_document(previous, old, (*old_refs, referral.evidence)), final], [previous, filing]
+
+    def issuer_name_witness(filing, form, body):
+        for witness in terms_by_issuer[filing.company_id]:
+            if witness.accession == filing.accession or not has_terms_title(witness, form, reporter=False):
+                continue
+            try:
+                witness_form, witness_body, witness_refs = client.document(witness, cache_only=True)
+                require(witness_form == form, "KIND issuer name witness form differs")
+                verify_issuer_name((filing, body), (witness, witness_body), form)
+                return (witness, witness_body), scope_document(witness, witness_body, witness_refs)
+            except (ValueError, OSError):
+                continue
+        raise DisclosureError("KIND subsidiary legal name is not verified by another own filing")
+
+    def outside_subsidiary(filing, form, body, refs, keys, affected, *, original=None):
+        if subsidiary_scopes is None or not affected or not has_terms_title(filing, form, reporter=True):
+            return False
+        try:
+            reporting, sources = scope_chain(filing, form, body, refs, reporter=True, original=original)
+            previous = [scopes_by_accession.get(source.accession) for source in sources]
+            if any(previous):
+                return all(scope and scope["Reporting"] == reporting for scope in previous)
+            subject, _, _ = terms_table(filing, form, body, reporter=True)
+            matches = []
+            for witness in terms_by_name[subject]:
+                if witness.company_id == filing.company_id or not has_terms_title(witness, form, reporter=False):
+                    continue
+                try:
+                    own_form, own_body, own_refs = client.document(witness, cache_only=True)
+                    require(own_form == form, "KIND own filing form differs")
+                    short_name, legal_name, _ = terms_table(witness, form, own_body, reporter=False)
+                    name_witness, name_record = (issuer_name_witness(witness, form, own_body)
+                                                 if short_name != legal_name else (None, None))
+                    verify_terms_subject((filing, body), (witness, own_body), form, name_witness)
+                    own, _ = scope_chain(witness, form, own_body, own_refs, reporter=False)
+                except (ValueError, OSError):
+                    continue
+                matches.append((own, name_record))
+            require(len(matches) == 1, "KIND subsidiary proof lacks a unique independent final document")
+            (own, name_record), = matches
+            targets = {(key, candidate.date) for source in sources for key, candidate in affected_candidates(source, keys)}
+            require(targets and all(key.code[:5] == filing.company_id for key, _ in targets),
+                    "KIND subsidiary proof does not identify the affected reporter candidates")
+            record = {"FormId": form, "Stage": "kind_notice", "Reporting": reporting, "Own": own,
+                      "Candidates": [{**_security_columns(key), "Date": day}
+                                     for key, day in sorted(targets, key=lambda pair: (str(pair[0]), pair[1]))]}
+            if name_record is not None:
+                record["IssuerName"] = name_record
+            subsidiary_scopes.append(record)
+            for source in sources:
+                scopes_by_accession[source.accession] = record
+            return True
+        except (ValueError, OSError):
+            return False
+
     published = defaultdict(set)
     for filing in ordered:
         published[filing.accession].add(filing.published)
@@ -593,6 +702,7 @@ def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys
         refs = (filing.evidence,)
         form = body = None
         scope_form = scope_body = None
+        selected_final = None
         check = "notice_parse_failed"
         options = {"cache_only": True} if supplemental_only and not acquire_supplements else {}
         try:
@@ -601,6 +711,8 @@ def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys
             refs += acquired
             fetched.add(filing.accession)
             if body.final:
+                if outside_subsidiary(filing, form, body, acquired, keys, affected):
+                    continue
                 bind_final(filing, form, body, acquired, issuer, keys, structural, affected)
                 continue
             original_refs = refs
@@ -617,10 +729,14 @@ def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys
             affected = list({(key, candidate.date): (key, candidate) for key, candidate in [*affected, *target_affected]}.values())
             target_form, target_body, target_refs = client.document(target, expected=referral, **options)
             selected.add(accession)
+            selected_final = accession
             scope_form, scope_body = target_form, target_body
             refs += target_refs
             fetched.add(accession)
             check = "notice_parse_failed"
+            if form == target_form and outside_subsidiary(target, target_form, target_body, target_refs, keys, affected,
+                                                         original=(filing, body, acquired, referral)):
+                continue
             bind_final(target, target_form, target_body, target_refs, issuer, keys, structural, target_affected)
             family = {"AcptNo": filing.accession, "DocNo": body.document_no, "FinalAcptNo": accession,
                       "FinalDocNo": target_body.document_no, "FormId": target_form,
@@ -630,7 +746,7 @@ def _collect_notices(client, filings, aliases, candidates, *, anchors, spac_keys
                                      supplemental_only))
         except (ValueError, OSError) as exc:
             failed(filing, structural, keys, affected, refs, exc, check, form=scope_form, body=scope_body,
-                   supplemental_only=supplemental_only)
+                   supplemental_only=supplemental_only, final_accession=selected_final)
 
     listings = auction_listing_index(notice for rows in parsed.values() for notice in rows)
     for filing, form, facts, body, acquired, securities, structural, keys, affected, initial_error in pending_auctions:
@@ -796,7 +912,7 @@ def _implementation_hashes():
         "shared/data/disclosures.py", "shared/data/kind_market.py", "shared/data/market_notices.py",
         "shared/data/market_resolutions.py", "shared/data/calendar.py", "shared/data/validation.py",
         "shared/data/issuer_aliases.json",
-        "shared/data/resolution_snapshot.py", "shared/data/resolution_archive.py",
+        "shared/data/resolution_snapshot.py", "shared/data/resolution_archive.py", "shared/data/subsidiary_scope.py",
     )}
 
 
@@ -924,12 +1040,13 @@ def build_census(args, client):
     spac_keys = {key for key, bars in securities.items()
                  if bars.SECT_TP_NM.str.contains(r"SPAC|기업인수목적|스팩", case=False, regex=True, na=False).any()}
     unresolved_issuers = {failure["Code"][:5] for failure in failures if failure["Stage"] == "identity"}
+    subsidiary_scopes = []
     acquired = _collect_notices(client, filings, aliases, candidates, anchors=anchors,
                                 spac_keys=spac_keys, bounded=bool(codes), unresolved_issuers=unresolved_issuers,
                                 registered=registered, daily=daily, expected_days=expected_days,
                                 identity_universe=identity_universe, raw_prices=securities,
                                 acquire_supplements=automated, correction_daily=correction_daily,
-                                correction_cutoff=correction_cutoff)
+                                correction_cutoff=correction_cutoff, subsidiary_scopes=subsidiary_scopes)
     (notices, blocked, unparsed, structural_gaps, unattributed_structure, document_errors, nonstock, families,
      structural_reviews, selected, fetched) = acquired
     all_notices = [notice for rows in notices.values() for notice in rows]
@@ -999,6 +1116,7 @@ def build_census(args, client):
                 "nonstock_notices": nonstock,
                 "kind_auction_identity_links": auction_identity_links(all_notices, auction_listing_index(all_notices)),
                 "kind_final_families": sorted(families, key=lambda row: row["AcptNo"]),
+                "kind_subsidiary_scopes": subsidiary_scopes,
                 "failures": [*failures, *source_errors, *document_errors, *failed_windows]}
     tables = {
         "candidates": (CANDIDATE_COLUMNS, map(_candidate_columns, all_candidates)),
@@ -1038,6 +1156,7 @@ def build_census(args, client):
         "selected_documents": selected, "retrieved_documents": fetched,
         "nonstock_notices": len(nonstock),
         "superseded_documents": len(families),
+        "subsidiary_scope_count": len(subsidiary_scopes),
         "unattributed_structural_documents": len(unattributed_structure),
         "kind_http_calls_this_run": client.calls, "dart_http_calls_this_run": 0,
         "whole_tickers_excluded_by_resolver": None, "training_policy_active": False,

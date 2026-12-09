@@ -42,10 +42,19 @@ from .market_notices import (
     superseded_merger_facts,
 )
 from .market_resolutions import (
+    Candidate,
     role_correction_windows,
     structural_closure,
     structural_review_evidence,
     superseded_merger_review,
+)
+from .subsidiary_scope import (
+    FORMS,
+    declares_subsidiary,
+    has_terms_title,
+    terms_candidates,
+    terms_table,
+    verify_terms_subject,
 )
 
 
@@ -123,10 +132,12 @@ def _official_body(archive, filing, document, form, refs):
     return response, target, family
 
 
-def _official_sections(archive, filing, document, form, refs):
+def _official_sections(archive, filing, document, form, refs, *, protect_subsidiary=False):
     response, _, _ = _official_body(archive, filing, document, form, refs)
     require(not response.final or not (filing.withdrawn or kind_withdrawal(filing.title)),
             "KIND final disclosure is withdrawn or cancelled")
+    require(not protect_subsidiary or not declares_subsidiary(filing, form, response),
+            "KIND subsidiary report cannot be a positive notice")
     return {facts.section: facts for facts in parse_notice(filing, form, response)}, response.family, response.final
 
 
@@ -217,11 +228,102 @@ def _verify_auction_identities(coverage, windows, official, documents, filings):
             "KIND auction identity links are missing or differ from official evidence")
 
 
+def _scope_document(archive, document, form, filings):
+    accession = document["AcptNo"]
+    refs = tuple(Evidence(**ref) for ref in document["Evidence"])
+    matches = filings.get(accession, [])
+    require(len(matches) == 1, "KIND subsidiary proof lacks a unique archived daily disclosure row")
+    filing, = matches
+    require(filing.evidence == refs[0] and filing.company_id == document["CompanyId"]
+            and str(filing.published) == document["Published"], "KIND subsidiary proof publication identity differs")
+    return (filing, *_official_body(archive, filing, document["DocNo"], form, refs[:4]))
+
+
+def _scope_chain(archive, documents, form, filings, *, reporter):
+    filing, body, route, family = _scope_document(archive, documents[-1], form, filings)
+    require(body.final and len(family) == len(documents), "KIND subsidiary proof lacks its complete final family")
+    sources = [filing]
+    if len(documents) == 2:
+        original, old, _, original_family = _scope_document(archive, documents[0], form, filings)
+        ref = Evidence(**documents[0]["Evidence"][-1])
+        request, response = _response(archive, ref)
+        target = final_document_number((old.document_no, "N"), original_family)
+        require(not old.final and original.company_id == filing.company_id and original.published <= filing.published
+                and original.accession != filing.accession and set(original_family) == set(family)
+                and request["url"] == f"{KIND_VIEWER}?method=searchContents&docNo={target}"
+                and request.get("referer") == f"{KIND_VIEWER}?method=search&acptno={original.accession}"
+                and document_route(response) == route and route.document_no == target
+                and terms_table(original, form, old, reporter=reporter)[0]
+                == terms_table(filing, form, body, reporter=reporter)[0],
+                "KIND subsidiary proof correction source, destination or issuer differs")
+        sources.insert(0, original)
+    return (filing, body), sources
+
+
+def verify_subsidiary_scopes(folder, coverage, archive, filings, official, reporting_publications):
+    scopes = coverage["kind_subsidiary_scopes"]
+    candidates, notices, by_issuer = defaultdict(list), defaultdict(list), defaultdict(set)
+    with (folder / "candidates.csv").open(encoding="utf-8", newline="") as stream:
+        for row in csv.DictReader(stream):
+            key = _security(row)
+            candidates[key].append(Candidate(key, row["Date"], row["PrevDate"], *(int(row[name]) for name in (
+                "PrevClose", "BasePrice", "SharesBefore", "SharesAfter")), row["Paused"] == "True"))
+            by_issuer[key.code[:5]].add(key)
+    for notice in official:
+        if notice.facts.kind == "ex_price":
+            notices[notice.security].append(notice)
+    disposed = {notice.accession for notice in official}
+    disposed.update(row["AcptNo"] for field in ("kind_final_families", "nonstock_notices") for row in coverage.get(field, ()))
+    disposed.update(row["FinalAcptNo"] for row in coverage.get("kind_final_families", ()))
+    for scope in scopes:
+        form = scope["FormId"]
+        report, sources = _scope_chain(archive, scope["Reporting"], form, filings, reporter=True)
+        own, _ = _scope_chain(archive, scope["Own"], form, filings, reporter=False)
+        name_witness = None
+        if entry := scope.get("IssuerName"):
+            witness, body, _, _ = _scope_document(archive, entry, form, filings)
+            name_witness = witness, body
+        verify_terms_subject(report, own, form, name_witness)
+        keys = by_issuer[report[0].company_id]
+        affected = {(key, candidate.date) for source in sources for key, candidate in
+                    terms_candidates(source, keys, candidates, notices)}
+        saved = {(_security(row), row["Date"]) for row in scope["Candidates"]}
+        require(affected and affected == saved and len(saved) == len(scope["Candidates"]),
+                "KIND subsidiary proof candidate scope differs from original selection")
+        disposed.update(source.accession for source in sources)
+    unproved = [(filing, terms_candidates(filing, by_issuer[filing.company_id], candidates, notices))
+                for filing in reporting_publications if filing.accession not in disposed]
+    if not any(affected for _, affected in unproved):
+        return
+    failures = set()
+    for row in coverage["failures"]:
+        refs = row.get("Evidence", ())
+        if row.get("Topic") == "terms" and row.get("Stage") in {"kind_notice", "kind_document"} and refs:
+            failures.add((row["AcptNo"], Evidence(**refs[0])))
+            if row.get("FinalAcptNo") and len(refs) >= 9:
+                failures.add((row["FinalAcptNo"], Evidence(**refs[5])))
+    with (folder / "resolutions.csv").open(encoding="utf-8", newline="") as stream:
+        resolved = {(_security(row), row["Date"]): row["Resolution"] for row in csv.DictReader(stream)}
+    boundary = {key for key, kind in resolved.items() if kind in {"segment_break", "spac_premerger"}}
+    boundary.update(key for row in coverage.get("incomplete_candidates", ()) if (
+        key := (_security(row), row["Date"])) not in resolved)
+    missing = sorted(filing.accession for filing, affected in unproved if affected and (
+        (filing.accession, filing.evidence) not in failures
+        or any((key, candidate.date) not in boundary for key, candidate in affected)))
+    require(not missing, f"KIND subsidiary candidate reports lack a verified disposition: {', '.join(missing[:10])}")
+
+
 def verify_archive_bindings(folder, coverage, archive, session_dates):
     with (folder / "notices.csv").open(encoding="utf-8", newline="") as stream:
         notices = [(row, tuple(Evidence(**raw) for raw in json.loads(row["Evidence"]))) for row in csv.DictReader(stream)]
     nonstock = [(row, tuple(Evidence(**raw) for raw in row["Evidence"])) for row in coverage.get("nonstock_notices", ())]
     families = [(row, tuple(Evidence(**raw) for raw in row["Evidence"])) for row in coverage.get("kind_final_families", ())]
+    scopes = coverage.get("kind_subsidiary_scopes", ())
+    scope_accessions = {document["AcptNo"] for scope in scopes for chain in (scope["Reporting"], scope["Own"])
+                        for document in chain}
+    scope_accessions.update(scope["IssuerName"]["AcptNo"] for scope in scopes if "IssuerName" in scope)
+    scope_filings = defaultdict(list)
+    reporting_publications = []
     outside_failures = [(row, tuple(Evidence(**raw) for raw in row["Evidence"]))
                         for row in coverage["failures"] if row.get("OutsidePriceWindows")]
     needed = {(row["AcptNo"], refs[0]) for row, refs in (*notices, *nonstock)}
@@ -263,13 +365,21 @@ def verify_archive_bindings(folder, coverage, archive, session_dates):
         rows = _publication(archive, entry)
         add(rows)
         for row in rows:
+            if row.accession in scope_accessions:
+                scope_filings[row.accession].append(row)
+            if "kind_subsidiary_scopes" in coverage and any(has_terms_title(row, form, reporter=True) for form in FORMS):
+                reporting_publications.append(row)
             if row.accession in final_accessions:
                 daily_targets.setdefault(row.accession, []).append(row)
             topic, issuer = kind_topic(row), row.company_id[:5]
             if issuer in issuers and (topic == "structural" or issuer in role_issuers.get(topic, ())):
                 expected.setdefault(row.accession, row)
     for entry in coverage.get("correction_daily", ()):
-        rows = [row for row in _publication(archive, entry) if row.accession in final_accessions]
+        daily_rows = _publication(archive, entry)
+        for row in daily_rows:
+            if row.accession in scope_accessions:
+                scope_filings[row.accession].append(row)
+        rows = [row for row in daily_rows if row.accession in final_accessions]
         add(rows)
         for row in rows:
             daily_targets.setdefault(row.accession, []).append(row)
@@ -291,7 +401,8 @@ def verify_archive_bindings(folder, coverage, archive, session_dates):
                 and filing.title == row["Title"], "KIND notice is not in its pinned publication list")
         key = (accession, document, form, refs)
         if key not in documents:
-            documents[key] = _official_sections(archive, filing, document, form, refs)
+            documents[key] = _official_sections(archive, filing, document, form, refs,
+                                                protect_subsidiary="kind_subsidiary_scopes" in coverage)
         sections, family, final = documents[key]
         facts = sections.get(int(row["Section"]))
         security = _security(row)
@@ -309,6 +420,8 @@ def verify_archive_bindings(folder, coverage, archive, session_dates):
         if final:
             proved.add((filing.accession, filing.evidence))
     _verify_auction_identities(coverage, windows, official, documents, filings)
+    if "kind_subsidiary_scopes" in coverage:
+        verify_subsidiary_scopes(folder, coverage, archive, scope_filings, official, reporting_publications)
     final_notices = {}
     for notice in official:
         if notice.final:

@@ -143,7 +143,7 @@ def _consumer_hash():
     return canonical_hash({name: sha256(folder / name) for name in (
         "resolution_snapshot.py", "resolution_archive.py", "segmented_prices.py", "market_resolutions.py", "events.py",
         "validation.py", "calendar.py", "market_notices.py", "kind_market.py", "actions.py",
-        "disclosures.py", "training_prices.py", "issuer_aliases.json",
+        "disclosures.py", "training_prices.py", "issuer_aliases.json", "subsidiary_scope.py",
     )})
 
 
@@ -339,6 +339,42 @@ def _publication_spans(coverage, refs):
     return {start for start, _ in daily}, bounded, correction_pages
 
 
+def _subsidiary_scope_refs(coverage, manifest, refs):
+    scopes = coverage.get("kind_subsidiary_scopes", [])
+    if "shared/data/subsidiary_scope.py" in manifest.get("implementation_sha256", {}):
+        require("kind_subsidiary_scopes" in coverage and "subsidiary_scope_count" in manifest,
+                "KIND subsidiary scope manifest or coverage is missing")
+    require(isinstance(scopes, list) and len(scopes) == manifest.get("subsidiary_scope_count", 0),
+            "KIND subsidiary scope count differs from census manifest")
+    reported, reported_documents = set(), set()
+    for scope in scopes:
+        require(isinstance(scope, dict) and set(scope) - {"IssuerName"} == {"FormId", "Stage", "Reporting", "Own", "Candidates"}
+                and scope["FormId"] in {"11307", "61474"} and scope["Stage"] == "kind_notice"
+                and isinstance(scope["Candidates"], list) and scope["Candidates"], "Invalid KIND subsidiary scope proof")
+        name_witness = ([scope["IssuerName"]],) if "IssuerName" in scope else ()
+        for chain in (scope["Reporting"], scope["Own"], *name_witness):
+            require(isinstance(chain, list) and len(chain) in {1, 2}, "Invalid KIND subsidiary correction chain")
+            for index, row in enumerate(chain):
+                require(isinstance(row, dict) and set(row) == {"AcptNo", "Published", "CompanyId", "DocNo", "Evidence"}
+                        and isinstance(row["CompanyId"], str) and re.fullmatch(r"[0-9A-Z]{5}", row["CompanyId"])
+                        and all(isinstance(row[key], str) and re.fullmatch(r"[0-9]{14}", row[key])
+                                for key in ("AcptNo", "DocNo")) and _day(row["Published"])
+                        and isinstance(row["Evidence"], list) and len(row["Evidence"]) == 4 + (index < len(chain) - 1),
+                        "Invalid KIND subsidiary scope document evidence")
+                refs.update(map(_evidence, row["Evidence"]))
+        for row in scope["Reporting"]:
+            require(row["AcptNo"] not in reported and row["DocNo"] not in reported_documents,
+                    "Duplicate KIND reported subsidiary family")
+            reported.add(row["AcptNo"])
+            reported_documents.add(row["DocNo"])
+    require(not reported.intersection(row.get("AcptNo") for field in (
+        "failures", "nonstock_notices", "kind_final_families") for row in coverage.get(field, ()))
+        and not reported.intersection(row.get("FinalAcptNo") for field in ("kind_final_families", "failures")
+                                      for row in coverage.get(field, ())),
+        "KIND subsidiary scope duplicates another document disposition")
+    return reported
+
+
 def _load_tables(folder, manifest):
     start, end, codes = _scope(manifest)
     sessions = scheduled_sessions(pd.Timestamp(start), pd.Timestamp(end))
@@ -353,6 +389,7 @@ def _load_tables(folder, manifest):
             "Manual review registrations differ from producer lineage")
     windows, refs = {}, set()
     daily, bounded, correction_pages = _publication_spans(coverage, refs)
+    subsidiary_reports = _subsidiary_scope_refs(coverage, manifest, refs)
     published = manifest["scope"]
     require(all(published["published_end"] < day <= published.get("correction_cutoff", published["published_end"])
                 for day in correction_pages), "KIND correction publication is outside the frozen scope")
@@ -475,7 +512,7 @@ def _load_tables(folder, manifest):
         in_scope = manifest["scope"]["published_start"] <= published <= manifest["scope"]["published_end"]
         corrected = (row["Final"] == "True" and evidence and (accession, evidence[0]) in final_targets
                      and evidence[0] in correction_pages.get(published, ()))
-        require(security in windows and security.active(applied) and (in_scope or corrected)
+        require(accession not in subsidiary_reports and security in windows and security.active(applied) and (in_scope or corrected)
                 and re.fullmatch(r"[0-9]{14}", accession) and re.fullmatch(r"[0-9]{5}", form)
                 and section > 0 and re.fullmatch(r"[0-9]{14}", row["DocNo"]) and evidence and evidence[-1].sha256 == row["Sha256"],
                 "Invalid or duplicate official notice")
