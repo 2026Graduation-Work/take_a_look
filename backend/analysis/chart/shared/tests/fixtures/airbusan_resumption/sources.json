@@ -1,0 +1,33 @@
+{
+  "accession": "20210715000505",
+  "form": "99409",
+  "document_no": "20210715001228",
+  "url": "https://kind.krx.co.kr/external/2021/07/15/000505/20210715001228/99409.htm",
+  "submitter": "유가증권시장본부",
+  "evidence": {
+    "daily": {
+      "sha256": "e5b4b174d6131f60f9e7ef4d11c152d93ea8a0e790b1958535e9bacd116954ec",
+      "receipt": "c8f31174904f4fec54496733d0075894b25b057c46754aa68291d39c7073eab8"
+    },
+    "viewer": {
+      "sha256": "bce79b1de0a37b60423e0c4f52285ff2fe7c2d2d929ff1686a2741c6513bffeb",
+      "receipt": "2e27c84d132f60ca7ec1370a84ed328b7b5c8f75c333216d4869a3d555a83638"
+    },
+    "route": {
+      "sha256": "3e4382fb6002f96ecd81d07eac42528e369ef0c9cb6baaf9d33bce205c1fa0b4",
+      "receipt": "df62bf32bf079eda0738bbb1dc109e9ae2646bc917ccca46c32f5d4ecd3f773f"
+    },
+    "body": {
+      "sha256": "4a82ed5f20cbd506df6760045618d695254ff8e11066b9372b44bc4f74ddfa0c",
+      "receipt": "331321198fe8055ccc3ed35542f5d340eddc4b02df71907e8e50acdf26a1a5f1"
+    }
+  },
+  "title": "매매거래재개 기준가격결정방법 안내",
+  "published": "2021-07-15",
+  "family": [
+    "20210715001228"
+  ],
+  "final": true,
+  "company_id": "29869",
+  "charset": "utf-8"
+}

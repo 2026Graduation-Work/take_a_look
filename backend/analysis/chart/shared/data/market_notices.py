@@ -275,20 +275,23 @@ def _price_table(form, spec, rows):
     company = _field(rows, r"1\.회사명")
     day = _price_table_day(spec, rows)
     fixed = spec.layout == "fixed_reference"
+    note = _field(rows, r"[678]\.기타", required=False)
     if fixed:
         reasons = [row[1] for row in rows if len(row) in {2, 3} and _compact(row[0]) == "4.사유"]
         require(len(reasons) == 1, "KIND fixed-reference reason is missing or ambiguous")
         reason = reasons[0]
     else:
         reason = _field(rows, r"[345]\.사유", required=form != "99409") or "장기간 매매거래정지 후 재개"
-    note = _field(rows, r"[678]\.기타", required=False)
     if form == "99403" and (reason != "자본감소"
                             or _compact(note) != "이번자본감소는액면가감액무상감자에해당"):
         raise NoticeError("unsupported_form:99403", "Unsupported KIND 99403 opening auction terms")
     if fixed and re.search(r"무상증자|권리락|주식배당", note):
         reason += f" · {note}"
-    if form == "99409" and re.search(r"감자|자본감소|분할|합병", note):
-        reason = "재개 관련 종전 회사 조치 검토"
+    if form == "99409":
+        if re.search(r"감자|자본감소|분할|합병", note):
+            reason = "재개 관련 종전 회사 조치 검토"
+        elif _compact(reason) == "장기간매매거래정지후재개" and note != "-":
+            reason = "재개 관련 기타 조건 검토"
     continued_halt = form == "99328" and reason == "자본감소" and bool(re.fullmatch(
         r"동사\s*주권은\s*향후\s*매매거래정지\s*해제에\s*대한\s*추가\s*안내시점까지\s*매매거래정지가\s*계속됨\.?",
         RELATED_NOTICES.split(note, maxsplit=1)[0].strip(),

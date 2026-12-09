@@ -663,7 +663,8 @@ def _resolve_day(security, raw, days, at, candidate, action, notices, terms, all
         elif facts.kind == "ex_price":
             failed_check = ("ex_price_notice_base_mismatch" if facts.base != candidate.base_price
                             else "ex_price_shares_changed")
-        if (facts.kind == "auction" and unit_unchanged and RESUME.search(reason) and candidate.paused
+        if (facts.kind == "auction" and unit_unchanged and candidate.paused
+            and (RESUME.search(reason) or (notice.form, reason) == ("99409", "장기간매매거래정지후재개"))
             and facts.evaluation == candidate.prev_close and facts.low <= candidate.base_price <= facts.high
             and raw.RawOpen.iloc[at] == candidate.base_price and raw.RawVolume.iloc[at] > 0):
             return _result(security, day, Resolution.REFERENCE_RESET, "official_resumption_auction", final,
