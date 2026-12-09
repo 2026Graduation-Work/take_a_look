@@ -1,0 +1,50 @@
+{
+  "20250923000066": {
+    "issuer": "00471",
+    "title": "상장안내(자본감소(액면가액 감액))",
+    "published": "2025-09-23",
+    "form": "68151",
+    "document": "20250923000113",
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2025/09/23/000066/20250923000113/68151.htm",
+    "sha256": "41a78fb326b51933fddc5dfd24de03bd8becd7d2d545829514300aad12c7a49c",
+    "receipt": "2d090aab1a9067268ba382133d302e80615d02007106c8a55ce971ba6bd9d9c4",
+    "charset": "utf-8"
+  },
+  "20250925000360": {
+    "issuer": "00471",
+    "title": "기준가격결정방법 안내(자본감소(액면감액))",
+    "published": "2025-09-25",
+    "form": "99403",
+    "document": "20250925001020",
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2025/09/25/000360/20250925001020/99403.htm",
+    "sha256": "57bb96808f9487b3d486c75bc7db32eb75a680b4ed10d25274086ed0b4915272",
+    "receipt": "a7b174aea68b9ad20b702561cf3523d4cbd6ff4beaf48e982e8d2507e1910bfe",
+    "charset": "utf-8"
+  },
+  "20250507000545": {
+    "issuer": "10228",
+    "title": "기준가격결정방법 안내",
+    "published": "2025-05-07",
+    "form": "99403",
+    "document": "20250507001283",
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2025/05/07/000545/20250507001283/99403.htm",
+    "sha256": "98aa08129e283bc2ca6bd2902ba2973e80db92acedb5639a98c50fec1dd3dd11",
+    "receipt": "bea99f3647133c692f50713d80845a8bba81e24cbf4e34f1638acf188bf965fb",
+    "charset": "utf-8"
+  },
+  "20250612000304": {
+    "issuer": "03318",
+    "title": "기준가격결정방법 안내",
+    "published": "2025-06-12",
+    "form": "99403",
+    "document": "20250612000051",
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2025/06/12/000304/20250612000051/99403.htm",
+    "sha256": "d568582e54d17bfcb0a44347f37064f0b095a60f03b4bdb91e3241a933d3c9e8",
+    "receipt": "d591db02f6af2eab3210937394dfaed5f596bd5255afdf318d5e466ad8780891",
+    "charset": "utf-8"
+  }
+}

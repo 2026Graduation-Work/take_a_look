@@ -62,6 +62,7 @@ FORMS = {
     "68157": FormSpec("new_listing", "preferred_initial_listing"),
     "70768": FormSpec("ex_price", "combined_rights", ("회사명", "주권종류", "단축코드", "기준가(원)")),
     "70780": FormSpec("auction", "halted_division_auction"),
+    "99403": _LISTING_PRICE,
     **dict.fromkeys(("32101", "70766", "70767"), _FLAT_RIGHTS),
     **dict.fromkeys(("32103", "70795"), _FIXED_REFERENCE),
     **dict.fromkeys(("99301", "99302", "99311"), _EX_PRICE),
@@ -269,6 +270,9 @@ def _price_table(form, spec, rows):
     else:
         reason = _field(rows, r"[345]\.사유", required=form != "99409") or "장기간 매매거래정지 후 재개"
     note = _field(rows, r"[678]\.기타", required=False)
+    if form == "99403" and (reason != "자본감소"
+                            or _compact(note) != "이번자본감소는액면가감액무상감자에해당"):
+        raise NoticeError("unsupported_form:99403", "Unsupported KIND 99403 opening auction terms")
     if fixed and re.search(r"무상증자|권리락|주식배당", note):
         reason += f" · {note}"
     if form == "99409" and re.search(r"감자|자본감소|분할|합병", note):
@@ -297,7 +301,7 @@ def _price_table(form, spec, rows):
             sections.append(NoticeSection(index, "auction", company, values[0], day, reason,
                                           evaluation=evaluation, low=low, high=high, **identity))
         else:
-            require(form not in {"99323", "99360", "99362"}, "KIND opening auction fields are missing")
+            require(form not in {"99323", "99360", "99362", "99403"}, "KIND opening auction fields are missing")
             base = fields.get("기준가격(원)") or fields.get("기준가격")
             if fixed:
                 base = fields.get("기준가(원)")
@@ -592,6 +596,30 @@ def _preferred_initial_listing(filing, text):
                           code=_short(code), isin=isin, shares_after=_integer(shares))]
 
 
+def _single_class_par_change(block):
+    company, ticker, label, quantity, old, new, capital_before, capital_after = one(
+        rf"^(.+?)\s+변경상장\(자본감소\)\s+①\s*상장종목\s*:\s*(.+?)(?P<label>{CLASS})\s*"
+        rf"▶\s*주식의\s*종류와\s*수\s*:\s*(?P=label)\s*({NUMBER})주\s*\(변경사항\s*없음\)\s*"
+        r"▶\s*1주의\s*액면가액\s*및\s*총자본금\s*\(변경\s*전\s*→\s*변경\s*후\)\s*"
+        rf"-\s*액면가액\s*:\s*({NUMBER})원\s*→\s*({NUMBER})원\s*"
+        rf"-\s*총자본금\s*:\s*({NUMBER})원\s*→\s*({NUMBER})원\s+②",
+        block, "KIND single-class par change lacks unchanged share counts or capital amounts",
+    )
+    day, reason = one(rf"⑤\s*변경상장일\s*:\s*({DAY})\s+⑥\s*변경사유\s*:\s*(액면가액\s*감액)\s+⑦\s*코드",
+                      block, "KIND single-class par change date or reason is missing")
+    identities = list(re.finditer(IDENTITY, block))
+    require(len(identities) == 1, "KIND single-class par change identity is ambiguous")
+    identity, = identities
+    require(normal_company(company) == normal_company(ticker) and identity["class"] in {None, label}
+            and valid_isin(identity["isin"]), "KIND single-class par change identity differs")
+    shares, before, after = map(_integer, (quantity, old, new))
+    require(before > after and before * shares == _integer(capital_before) and after * shares == _integer(capital_after),
+            "KIND single-class par change capital does not reconcile")
+    return [NoticeSection(1, "listing", company, label, official_date(day), reason, code=identity["code"],
+                          isin=identity["isin"], shares_before=shares, shares_after=shares,
+                          par_before=before, par_after=after)]
+
+
 def _unchanged_shares_par_change(block):
     company = one(r"^(.+?)\s+변경상장\(자본감소\)\s+①", block, "KIND per-class par change issuer is missing")
     quantities = one(r"②\s*주식의\s*종류와\s*수\s*:\s*변경사항\s*없음\s+(.+?)\s+③", block,
@@ -710,6 +738,11 @@ def _listed_text(html, form, *, final):
             and len(re.findall(r"▶\s*액면가액\s*:", blocks[0])) > 1
             and re.search(r"③\s*1주의\s*액면가액\s+및\s+총자본금", blocks[0])):
         return _unchanged_shares_par_change(blocks[0])
+    if (form == "68151" and len(blocks) == 1
+            and re.match(r"^.+?\s+변경상장\(자본감소\)\s+①\s*상장종목\s*:", blocks[0])
+            and re.search(rf"▶\s*주식의\s*종류와\s*수\s*:\s*{CLASS}", blocks[0])
+            and re.search(r"▶\s*1주의\s*액면가액\s+및\s+총자본금", blocks[0])):
+        return _single_class_par_change(blocks[0])
     sections = []
     for block in blocks:
         segment = re.match(rf"(.+?)\s+(?:(?:{CLASS})\s+)?(?:주권\s*)?(추가상장|변경상장|신규상장|재상장)", block)

@@ -442,9 +442,19 @@ def _kind_reduction(candidate, prices, listings, market, raw, at):
         return None, ""
     if len(prices) != 1 or prices[0].facts.kind != "auction" or len(listings) != 1:
         return None, "reduction_notice_pair_missing"
-    if any(_reason(notice) not in REDUCTION_REASONS for notice in (*prices, *listings)):
-        return None, "reduction_reason_conflict"
     auction, listed = prices[0].facts, listings[0].facts
+    if prices[0].form == "99403":
+        if (_reason(prices[0]) != "자본감소" or listings[0].form != "68151"
+                or _reason(listings[0]) != "액면가액감액"
+                or normal_company(auction.company) != normal_company(listed.company)
+                or listed.par_before is None or listed.par_after is None or listed.par_before <= listed.par_after
+                or listed.shares_before is None or listed.shares_before != listed.shares_after
+                or listed.added_shares is not None):
+            return None, "reduction_reason_conflict"
+        if auction.evaluation != candidate.prev_close:
+            return None, "reduction_evaluation_price_mismatch"
+    elif any(_reason(notice) not in REDUCTION_REASONS for notice in (*prices, *listings)):
+        return None, "reduction_reason_conflict"
     if auction.evaluation is None:
         return None, "reduction_evaluation_price_missing"
     factor = Fraction(auction.evaluation, candidate.prev_close).limit_denominator(10)
