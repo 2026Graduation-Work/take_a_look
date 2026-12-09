@@ -2043,5 +2043,335 @@
     "sha256": "a9b80dffbe2a456565414d6eaa7599daad332df031e201ed946577c200ce74f4",
     "archive_receipt": "5bf369497f0083ca054c406c1c1d7eb33c427522ba234036b441805875172d92",
     "charset": "utf-8"
+  },
+  "20190916000210": {
+    "company": "TYM",
+    "company_id": "00290",
+    "title": "권리락 기준가격 안내",
+    "form": "99301",
+    "charset": "utf-8",
+    "document_no": "20190916000674",
+    "family": [
+      "20190916000674"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2019/09/16/000210/20190916000674/99301.htm",
+    "sha256": "4fd9b033dceb9e1f39ba7873d2c4a90b66b6389a873e7c193407413ff53c9a87",
+    "archive_receipt": "8d406a5c3fb6cc77ae25fbfc3f03dc4db3e54fd01cd440d978f1077f37b9c5ec",
+    "publication_evidence": {
+      "receipt": "27dd7106332ffa13c40c73542aafc17674ba4a9b8fc97996d2f29bae70b9cf0c",
+      "sha256": "e13eb6983b7cdf6dd1c1fb17dab59d0044908480a41ee59014064cd29b101235"
+    },
+    "krx_master_sha256": "71c0b047036986277b400d960c7d786994c6ddf78fdedbda32125dc299e57f5c",
+    "krx_observations": [
+      {
+        "date": "2019-09-17",
+        "session_sha256": "db6ca9eab06e47f7a1da4c7c6df9b5bbcef3eca105a1a0c1cb4074ba0884c76c",
+        "code": "002900",
+        "short_name": "동양물산",
+        "isin": "KR7002900009",
+        "market": "KOSPI",
+        "listing_date": "1973-06-26",
+        "master_name": "티와이엠보통주",
+        "master_short_name": "TYM",
+        "master_share_type": "보통주"
+      }
+    ]
+  },
+  "20231226000787": {
+    "company": "디아이동일",
+    "company_id": "00153",
+    "title": "배당락 기준가격 안내",
+    "form": "99311",
+    "charset": "utf-8",
+    "document_no": "20231226001937",
+    "family": [
+      "20231226001937"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2023/12/26/000787/20231226001937/99311.htm",
+    "sha256": "21892c2882ad7e063fd32271aba0636b145c324697fa791884e78c58a939eca9",
+    "archive_receipt": "9ff147c66bf09d5ed26d74f5756a88520db4a7ac2c41ccb5c72af37c06e87c90",
+    "publication_evidence": {
+      "receipt": "b57a05c9d4efd4026a3cb0197719f70953c34aa9f10176f1c40708f004f57563",
+      "sha256": "2f93b10a80e16a1a08832d5f98979d6344d6d5309ebadfebc568bf24a8785cd9"
+    },
+    "krx_master_sha256": "71c0b047036986277b400d960c7d786994c6ddf78fdedbda32125dc299e57f5c",
+    "krx_observations": [
+      {
+        "date": "2023-12-27",
+        "session_sha256": "e08ade5b98c5c83377526165dfb280d294695185f9e969a6993f40a01adf7af3",
+        "code": "001530",
+        "short_name": "DI동일",
+        "isin": "KR7001530005",
+        "market": "KOSPI",
+        "listing_date": "1964-01-04",
+        "master_name": "DI동일보통주",
+        "master_short_name": "DI동일",
+        "master_share_type": "보통주"
+      }
+    ]
+  },
+  "20211020000365": {
+    "company": "SK케미칼",
+    "company_id": "28513",
+    "title": "권리락 기준가격 안내(SK케미칼우)",
+    "form": "99301",
+    "charset": "utf-8",
+    "document_no": "20211020001067",
+    "family": [
+      "20211020001067"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2021/10/20/000365/20211020001067/99301.htm",
+    "sha256": "29b9f38218d9bedb24702eb2da1bf79f0f6b56eb27d24407165a173e67140bbc",
+    "archive_receipt": "5251952ca2ec1c0718316bdf1d3e91a148a67fc9d4e18b13d236f275bb3dbb04",
+    "publication_evidence": {
+      "receipt": "d1f42bfcd397f40f9964e7e18ec8dfe78dacd5d4ba1a59339c712fcd6cbd49d6",
+      "sha256": "5e5973039b7bd417f398d626206772830cad99f73008f2d302b13215f4791bbf"
+    },
+    "krx_master_sha256": "71c0b047036986277b400d960c7d786994c6ddf78fdedbda32125dc299e57f5c",
+    "krx_observations": [
+      {
+        "date": "2021-10-21",
+        "session_sha256": "cbd3662ca71e7a5805f8478131f482945f3665007e2cd3e666a330cdc486a193",
+        "code": "28513K",
+        "short_name": "SK케미칼우",
+        "isin": "KR728513K010",
+        "market": "KOSPI",
+        "listing_date": "2018-01-05",
+        "master_name": "SK케미칼1우선주",
+        "master_short_name": "SK케미칼우",
+        "master_share_type": "종류주권"
+      }
+    ]
+  },
+  "20211007000382": {
+    "company": "SK케미칼",
+    "company_id": "28513",
+    "title": "무상증자결정",
+    "form": "11307",
+    "charset": "utf-8",
+    "document_no": "20211007001107",
+    "family": [
+      "20211007001107"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2021/10/07/000382/20211007001107/11307.htm",
+    "sha256": "9f0f7bed4183b954899fe14071790a6028cb8bc53e3b83df4110dd522e672d13",
+    "archive_receipt": "e6b07a15a30ea3c57651abe3406f6e2bf9a96d65418bcc1b68aef5ba4e01aca4",
+    "publication_evidence": {
+      "receipt": "fec658ac88ae5318710f128fd525360e1d7385f3039de79aa17c16187e2756ce",
+      "sha256": "8eda5bae298dbdeb21192788262d58553a316b966a10cad7d6c3b5dbb9a139bf"
+    },
+    "krx_master_sha256": "71c0b047036986277b400d960c7d786994c6ddf78fdedbda32125dc299e57f5c",
+    "krx_observations": [
+      {
+        "date": "2021-10-21",
+        "session_sha256": "cbd3662ca71e7a5805f8478131f482945f3665007e2cd3e666a330cdc486a193",
+        "code": "285130",
+        "short_name": "SK케미칼",
+        "isin": "KR7285130001",
+        "market": "KOSPI",
+        "listing_date": "2018-01-05",
+        "master_name": "SK케미칼보통주",
+        "master_short_name": "SK케미칼",
+        "master_share_type": "보통주"
+      },
+      {
+        "date": "2021-10-21",
+        "session_sha256": "cbd3662ca71e7a5805f8478131f482945f3665007e2cd3e666a330cdc486a193",
+        "code": "28513K",
+        "short_name": "SK케미칼우",
+        "isin": "KR728513K010",
+        "market": "KOSPI",
+        "listing_date": "2018-01-05",
+        "master_name": "SK케미칼1우선주",
+        "master_short_name": "SK케미칼우",
+        "master_share_type": "종류주권"
+      }
+    ]
+  },
+  "20191107000273": {
+    "company": "아모레퍼시픽홀딩스",
+    "company_id": "00279",
+    "title": "권리락 기준가격 안내(아모레G우)",
+    "form": "99301",
+    "charset": "utf-8",
+    "document_no": "20191107000757",
+    "family": [
+      "20191107000757"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2019/11/07/000273/20191107000757/99301.htm",
+    "sha256": "4eadb69e81eb1d5c80ffc656712ebb7c16870c5bdc27172626673b2673b5aeed",
+    "archive_receipt": "602723037213e50a276b3d42edb6aca2035e719b08b8867ebe1b2f66dbd37437",
+    "publication_evidence": {
+      "receipt": "88f203574b7b383643f5da79b5a3ebe6e6463a8499201dde2e37e8bf3c7101c7",
+      "sha256": "c2fc44e8c7a899c0ff47895d94f522952fc8dd0f21d0eb16a5fb889c8d129bc3"
+    },
+    "krx_master_sha256": "71c0b047036986277b400d960c7d786994c6ddf78fdedbda32125dc299e57f5c",
+    "krx_observations": [
+      {
+        "date": "2019-11-08",
+        "session_sha256": "5abfcfcebd52cf1b81f2fc7e5c414a0995c3104ac4f985bf472e1ff13dea95db",
+        "code": "002795",
+        "short_name": "아모레G우",
+        "isin": "KR7002791002",
+        "market": "KOSPI",
+        "listing_date": "1989-06-30",
+        "master_name": "아모레퍼시픽홀딩스1우선주",
+        "master_short_name": "아모레퍼시픽홀딩스우",
+        "master_share_type": "구형우선주"
+      },
+      {
+        "date": "2019-12-26",
+        "session_sha256": "a9e3afd468b164d9ca93f0ab00149a44c35ea412b880d0dea3c083e3b0542d86",
+        "code": "00279K",
+        "short_name": "아모레G3우(전환)",
+        "isin": "KR700279K010",
+        "market": "KOSPI",
+        "listing_date": "2019-12-26",
+        "master_name": "아모레퍼시픽홀딩스3우선주(전환)",
+        "master_short_name": "아모레퍼시픽홀딩스3우C",
+        "master_share_type": "신형우선주"
+      }
+    ]
+  },
+  "20191107000267": {
+    "company": "아모레퍼시픽홀딩스",
+    "company_id": "00279",
+    "title": "권리락 기준가격 안내",
+    "form": "99301",
+    "charset": "utf-8",
+    "document_no": "20191107000744",
+    "family": [
+      "20191107000744"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2019/11/07/000267/20191107000744/99301.htm",
+    "sha256": "c280880713473ee021dec2988d43fc21e9c253cfc60e275c165901fb0fe0ab1a",
+    "archive_receipt": "314f7981615dbc806324a4344bc62ec0c02a057dd7fe74aa232db892d1153e79",
+    "publication_evidence": {
+      "receipt": "88f203574b7b383643f5da79b5a3ebe6e6463a8499201dde2e37e8bf3c7101c7",
+      "sha256": "c2fc44e8c7a899c0ff47895d94f522952fc8dd0f21d0eb16a5fb889c8d129bc3"
+    },
+    "krx_master_sha256": "71c0b047036986277b400d960c7d786994c6ddf78fdedbda32125dc299e57f5c",
+    "krx_observations": [
+      {
+        "date": "2019-11-08",
+        "session_sha256": "5abfcfcebd52cf1b81f2fc7e5c414a0995c3104ac4f985bf472e1ff13dea95db",
+        "code": "002790",
+        "short_name": "아모레G",
+        "isin": "KR7002790004",
+        "market": "KOSPI",
+        "listing_date": "1973-04-30",
+        "master_name": "아모레퍼시픽홀딩스보통주",
+        "master_short_name": "아모레퍼시픽홀딩스",
+        "master_share_type": "보통주"
+      }
+    ]
+  },
+  "20160427000053": {
+    "company": "TYM",
+    "company_id": "00290",
+    "title": "변경상장(액면분할)",
+    "form": "68155",
+    "charset": "utf-8",
+    "document_no": "20160427000120",
+    "family": [
+      "20160427000120"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2016/04/27/000053/20160427000120/68155.htm",
+    "sha256": "4d185b5b22e2bc897bcb17692f6defddda113444f8caa82b1a26902a77203fce",
+    "archive_receipt": "2acb66df57c9a58d66f7617c80a04323bf575415396344cf86c901ff10a25604",
+    "publication_evidence": {
+      "receipt": "3a7b947f76d02e64be0e656b79175e8b1467002130c186e6741aa0e6528c109e",
+      "sha256": "1c9bcd34fad0dc0e82197597228e848aff0b4117a8c75289450ac6d696a16fd5"
+    },
+    "krx_master_sha256": "71c0b047036986277b400d960c7d786994c6ddf78fdedbda32125dc299e57f5c",
+    "krx_observations": [
+      {
+        "date": "2016-05-02",
+        "session_sha256": "add99abbc518fe79990b4be602e52c4d2f0bd11971b1b1c50c7a4b143c142228",
+        "code": "002900",
+        "short_name": "동양물산",
+        "isin": "KR7002900009",
+        "market": "KOSPI",
+        "listing_date": "1973-06-26",
+        "master_name": "티와이엠보통주",
+        "master_short_name": "TYM",
+        "master_share_type": "보통주"
+      }
+    ]
+  },
+  "20220413000085": {
+    "company": "디아이동일",
+    "company_id": "00153",
+    "title": "추가상장(주식배당)",
+    "form": "68154",
+    "charset": "utf-8",
+    "document_no": "20220413000116",
+    "family": [
+      "20220413000116"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2022/04/13/000085/20220413000116/68154.htm",
+    "sha256": "0c0c26e88aa8e7a8a1cc99c94bdd846e2d714fba68a368b2fdc5553c3b38d572",
+    "archive_receipt": "165d2690c7106a90571507c71116b6512c798938234a553f7c89e88a4294cd9a",
+    "publication_evidence": {
+      "receipt": "7b54bc15956370a96f978d2adf0c3089e0309a87e0d559c4855af4d815dcab74",
+      "sha256": "09b8177bdfa0858d685fa9a5f72337e10f7e736206078c7fb1c2bd8e68a77a3b"
+    },
+    "krx_master_sha256": "71c0b047036986277b400d960c7d786994c6ddf78fdedbda32125dc299e57f5c",
+    "krx_observations": [
+      {
+        "date": "2022-04-18",
+        "session_sha256": "7ce85dea35a0f8aa1eca01fa2d2077e821700e380a04a3af4d8911b085232ab2",
+        "code": "001530",
+        "short_name": "DI동일",
+        "isin": "KR7001530005",
+        "market": "KOSPI",
+        "listing_date": "1964-01-04",
+        "master_name": "DI동일보통주",
+        "master_short_name": "DI동일",
+        "master_share_type": "보통주"
+      }
+    ]
+  },
+  "20180102000335": {
+    "company": "SK케미칼",
+    "company_id": "28513",
+    "title": "재상장(에스케이케미칼(주), 상장일 2018.01.05)",
+    "form": "68156",
+    "charset": "utf-8",
+    "document_no": "20180102000981",
+    "family": [
+      "20180102000981"
+    ],
+    "final": true,
+    "url": "https://kind.krx.co.kr/external/2018/01/02/000335/20180102000981/68156.htm",
+    "sha256": "301368bd1f88a1ee1a9de329c5d9a7241961ea3ac5231759dd62069fe5dd252f",
+    "archive_receipt": "37b28d3d3b3a940f20ca47257532597b34454c032362b8fdb9348be26c88393a",
+    "publication_evidence": {
+      "receipt": "dc6c0625bf16bc77bcfbde217f5eeb726e88d00f6b2b51da6b6d1a6fa8ecbf6d",
+      "sha256": "4c62d83fc396d937ea225918f5b4504712f7a9e3d49db3d6bb1af57bca78c707"
+    },
+    "krx_master_sha256": "71c0b047036986277b400d960c7d786994c6ddf78fdedbda32125dc299e57f5c",
+    "krx_observations": [
+      {
+        "date": "2018-01-05",
+        "session_sha256": "4073ead7e3bc3dccdcf6ea4d8ddd6e83999b3e4348b535c06222adb102263986",
+        "code": "285130",
+        "short_name": "SK케미칼",
+        "isin": "KR7285130001",
+        "market": "KOSPI",
+        "listing_date": "2018-01-05",
+        "master_name": "SK케미칼보통주",
+        "master_short_name": "SK케미칼",
+        "master_share_type": "보통주"
+      }
+    ]
   }
 }
