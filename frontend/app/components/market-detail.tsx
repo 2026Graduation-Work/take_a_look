@@ -90,7 +90,7 @@ export default function MarketDetail({
           openedByHover.current = false;
           setOpen(current => keepOpen || !current);
         }}
-        className="flex min-h-11 items-center whitespace-nowrap text-xs text-body"
+        className="flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap text-xs text-body"
       >
         {label}
       </button>

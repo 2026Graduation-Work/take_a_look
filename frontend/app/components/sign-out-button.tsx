@@ -39,7 +39,7 @@ export default function SignOutButton({ className, label }: { className?: string
         disabled={submitting}
         className={
           className ??
-          "min-h-11 whitespace-nowrap text-xs font-medium text-body hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+          "min-h-11 min-w-11 whitespace-nowrap text-xs font-medium text-body hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
         }
       >
         {submitting ? (
