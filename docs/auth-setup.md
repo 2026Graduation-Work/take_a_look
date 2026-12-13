@@ -52,6 +52,7 @@
 | `0013_supply_demand.sql` | 투자자별 순매수(60영업일) | 필수 |
 | `0014_stock_volatility.sql` | 종목 마스터 1년 변동성·백분위 | 필수 |
 | `0015_security_watch.sql` | 주간 감시에 RLS 꺼진 테이블·가입 수, 최신 신호 뷰 읽기 전용 | 필수 |
+| `0016_rls_select_auth_uid.sql` | 사용자 정책 16개의 `auth.uid()`를 `(select auth.uid())`로 감싸 문장마다 한 번 계산(정책 뜻은 같음) | 선택(성능) |
 
 CLI로 확인하기 (2026-10-07에 0001~0008 기록을 맞춘 뒤, 0009~0014는 CLI로 적용):
 
