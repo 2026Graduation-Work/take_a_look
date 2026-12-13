@@ -31,6 +31,7 @@
 | [ops/backups.md](ops/backups.md) | 백업 위치와 규칙 |
 | [perf/2026-12-baseline.md](perf/2026-12-baseline.md) | 성능과 사용량 기준선(2026-12): 네트워크, Supabase 쿼리와 RLS, Vercel 사용량 출처, 서빙 단계 시간, 디스크 |
 | [design/mobile-audit-1206.md](design/mobile-audit-1206.md) | 모바일, 태블릿 화면 점검: 터치 수, 첫 화면 점유, 누름 영역, 다크패턴 점검표 |
+| [design/motion-candidates.md](design/motion-candidates.md) | 모션 후보 8개(위치, 효과, 길이, 동작 줄이기)와 참고 자료. 구현 전 조사 |
 | [stock-master-rules.md](stock-master-rules.md) | 종목 마스터 위험 등급, 표시 규칙, 임계값 |
 | [disclosure-kinds.md](disclosure-kinds.md) | DART 공시 제목 유형표 |
 
