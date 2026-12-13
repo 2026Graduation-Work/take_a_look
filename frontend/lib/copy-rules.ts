@@ -20,7 +20,9 @@ export const FORBIDDEN_COPY: readonly CopyRule[] = [
   { pattern: /체크포인트/, reason: "QA #278: 처음 쓰는 사람이 모르는 말 → '확인할 것'" },
   { pattern: /행동투자자|종목을\s*거르/, reason: "QA #278: 내부 용어 → '투자 습관 유형' · '볼 수 있는 종목을 줄이다'" },
   { pattern: /3등분/, reason: "QA #278: 당연한 계산 설명은 쓰지 않는다" },
-  { pattern: /\bH(5|10|20)\b/, reason: "개발 용어 → '1주 뒤/2주 뒤/4주 뒤'" },
+  { pattern: /\bH(5|10|20)\b/, reason: "개발 용어 → '1주 뒤/4주 뒤'" },
+  // 10거래일 라벨(h10)은 계약에 남아 있지만 서비스 기간은 1주, 4주뿐이다(12/14)
+  { pattern: /2주\s*뒤|1주,\s*2주,\s*4주/, reason: "화면 기간은 1주, 4주 → '1주 뒤', '4주 뒤'", allowIn: ["lib/copy-glossary.ts", "lib/copy-rules.ts", "app/guide/page.tsx"] },
   { pattern: /상방|하방/, reason: "사전 참가자·지도교수가 헷갈린 말 → '상승'·'하락'(copy-glossary SIGNAL_WORD)" },
   { pattern: /때문에/, reason: "가격 변동과 같은 날 자료의 인과를 단정하지 않는다",
     onlyIn: ["app/components/price-event-panel.tsx", "app/components/price-history-chart.tsx", "lib/price-event-messages.ts"] },

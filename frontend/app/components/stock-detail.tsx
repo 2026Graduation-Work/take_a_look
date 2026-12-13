@@ -185,7 +185,8 @@ export default function StockDetailView({
     : SIGNAL_META[detail.signalLight];
   const hasBand = !preview || Boolean(chart?.distribution.histogram.central_68);
   const similar = chart?.distribution.status === "available" ? chart.distribution : null;
-  const horizon = detail.returnHorizon ?? "h10";
+  // 기간을 모르는 예시 데이터는 화면 기본 기간(4주)으로 읽는다. 서비스 기간은 1주, 4주뿐이다
+  const horizon = detail.returnHorizon ?? "h20";
   const ciPercent = Math.round(detail.returnBand.ciLevel * 100);
   const priceHistory = detail.priceHistory ?? [];
   const priceDate = detail.priceDates?.at(-1) ?? detail.priceProvenance?.asOf ?? detail.asOf;
