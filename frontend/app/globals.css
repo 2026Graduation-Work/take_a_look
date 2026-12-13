@@ -99,7 +99,7 @@
   --default-transition-duration: 180ms;
   --default-transition-timing-function: var(--ease-out);
 
-  --font-sans: var(--font-pretendard), Pretendard, -apple-system, "Malgun Gothic", sans-serif;
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, "Malgun Gothic", sans-serif;
 }
 
 /* 유리 면이 비칠 바탕: 브랜드 초록과 옅은 파랑 빛 두 점(11/28 사용자 요청, 글래스모피즘 적극 적용).
