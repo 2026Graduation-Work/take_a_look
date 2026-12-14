@@ -96,7 +96,11 @@
   --shadow-modal: 0 12px 32px rgba(0, 0, 0, 0.12);
 
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
-  --default-transition-duration: 180ms;
+  /* 모션 시간 3개(DESIGN.md 5장): 누름, 짧은 전환(흐려짐, 열기), 기본(미끄러짐, 넘겨 보기) */
+  --dur-press: 120ms;
+  --dur-short: 160ms;
+  --dur-base: 200ms;
+  --default-transition-duration: var(--dur-short);
   --default-transition-timing-function: var(--ease-out);
 
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, "Malgun Gothic", sans-serif;
@@ -206,7 +210,7 @@ summary::-webkit-details-marker {
     font-size: var(--text-sm);
     font-weight: 500;
     white-space: nowrap;
-    transition: background-color 180ms var(--ease-out), transform 120ms var(--ease-out);
+    transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-press) var(--ease-out);
   }
   .btn-primary {
     background: var(--color-brand);
@@ -331,7 +335,10 @@ summary::-webkit-details-marker {
 
   /* 세그먼트 컨트롤: role="tablist" 안의 role="tab" 버튼 */
   .segmented {
-    display: inline-flex;
+    position: relative;
+    display: inline-grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
     gap: 2px;
     padding: 2px;
     border-radius: var(--radius-sm);
@@ -345,12 +352,42 @@ summary::-webkit-details-marker {
     font-weight: 500;
     color: var(--color-body);
     white-space: nowrap;
-    transition: background-color 180ms var(--ease-out);
+    position: relative;
   }
   .segmented > [role="tab"][aria-selected="true"] {
-    background: var(--color-surface);
     color: var(--color-ink);
+  }
+  /* 고른 칸의 흰 면. 칸 폭이 같아서(1fr) 위치는 transform 하나로 정한다. 누른 뒤에만 미끄러진다 */
+  .segmented-thumb {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    left: 2px;
+    width: calc((100% - 4px - (var(--count) - 1) * 2px) / var(--count));
+    border-radius: calc(var(--radius-sm) - 2px);
+    background: var(--color-surface);
     box-shadow: var(--shadow-hairline);
+    transform: translateX(calc(var(--index) * (100% + 2px)));
+  }
+  .segmented[data-touched] > .segmented-thumb {
+    transition: transform var(--dur-base) var(--ease-out);
+  }
+
+  /* 목록 행 누름: 누르는 동안 바탕이 살짝 어두워진다. 색 대신 덮개의 투명도만 바꾼다 */
+  .row-press {
+    position: relative;
+  }
+  .row-press::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(0 0 0 / 0.05);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-press) var(--ease-out);
+  }
+  .row-press:active::before {
+    opacity: 1;
   }
 
   /* 접기: <details class="disclosure"><summary>라벨 <span class="count">N개</span></summary>…</details>
@@ -383,7 +420,7 @@ summary::-webkit-details-marker {
     border-right: 1.5px solid var(--color-muted);
     border-bottom: 1.5px solid var(--color-muted);
     transform: rotate(45deg) translateY(-2px);
-    transition: transform 180ms var(--ease-out);
+    transition: transform var(--dur-base) var(--ease-out);
   }
   .disclosure[open] > summary::after {
     transform: rotate(-135deg) translateY(-2px);
@@ -397,7 +434,33 @@ summary::-webkit-details-marker {
   to { opacity: 1; transform: none; }
 }
 .swap-in {
-  animation: swap-in 200ms var(--ease-out);
+  animation: swap-in var(--dur-base) var(--ease-out);
+}
+
+/* 사용자가 한 일 뒤에 바뀐 값, 다시 불러온 내용, 저장 완료: 투명도만. 첫 화면에는 달지 않는다 */
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+.fade-in {
+  animation: fade-in var(--dur-short) var(--ease-out);
+}
+.fade-in-base {
+  animation: fade-in var(--dur-base) var(--ease-out);
+}
+
+/* 열리는 작은 창(ⓘ 설명, 계정 메뉴): 160ms 동안 4px 떠오르며 선명해지고, 닫힐 때는 120ms */
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
+@keyframes pop-out {
+  to { opacity: 0; transform: translateY(4px); }
+}
+.pop-in {
+  animation: pop-in var(--dur-short) var(--ease-out);
+}
+.pop-in[data-closing] {
+  animation: pop-out var(--dur-press) var(--ease-out) forwards;
+  pointer-events: none;
 }
 
 @keyframes tip-rise {

@@ -30,6 +30,7 @@ export default function StockMarks({ code, name }: { code: string; name: string 
   const [draft, setDraft] = useState<string | null>(null);
   const [watchError, setWatchError] = useState("");
   const [memoError, setMemoError] = useState("");
+  const [memoSaved, setMemoSaved] = useState(false);
   const [memoPending, setMemoPending] = useState(false);
   const memoRequest = useRef(false);
   const memoInput = useRef<HTMLTextAreaElement>(null);
@@ -57,6 +58,7 @@ export default function StockMarks({ code, name }: { code: string; name: string 
     setMemoError("");
     try {
       await saveNote(code, text, mode);
+      setMemoSaved(Boolean(text));
       if (dialog.current === activeDialog) activeDialog.close();
     } catch (cause) {
       if (dialog.current === activeDialog) {
@@ -99,6 +101,7 @@ export default function StockMarks({ code, name }: { code: string; name: string 
           aria-haspopup="dialog"
           title={memoLabel}
           onClick={() => {
+            setMemoSaved(false);
             setMemoError("");
             setDraft(note ? null : "");
             dialog.current?.showModal();
@@ -112,6 +115,7 @@ export default function StockMarks({ code, name }: { code: string; name: string 
         </button>
       </div>
       {watchError && <p role="alert" className="m-0 basis-full text-xs text-danger">{watchError}</p>}
+      {memoSaved && <p role="status" className="fade-in m-0 basis-full text-xs text-body"><span aria-hidden className="mr-1 text-brand">✓</span>메모를 저장했어요</p>}
 
       <dialog
         ref={dialog}

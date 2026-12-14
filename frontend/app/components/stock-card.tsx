@@ -26,7 +26,7 @@ export default function StockRow({ stock, horizon = 20 }: { stock: RecommendedSt
     <Link
       href={`/stocks/${stock.code}`}
       data-stock-row={stock.code}
-      className="flex items-center gap-4 px-5 py-4 text-ink transition-colors hover:bg-field hover:text-ink hover:no-underline"
+      className="row-press flex items-center gap-4 px-5 py-4 text-ink transition-colors hover:bg-field hover:text-ink hover:no-underline"
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex items-baseline gap-2">

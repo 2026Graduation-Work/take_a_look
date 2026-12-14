@@ -130,6 +130,10 @@ export default function Dashboard(initialData: DashboardData) {
   const savedHoldings = parseSavedHoldings(savedHoldingsSnapshot);
   const savedCodes = [...(savedHoldings ?? holdings), ...watchlist, ...stocks].map(({ code }) => code).join(",");
   const [horizon, chooseHorizon] = useSignalHorizon();
+  // 1주/4주를 바꾸거나 다시 불러온 뒤에만 새 값이 흐려짐으로 나타난다(첫 화면 등장 모션 없음)
+  const [userChanged, setUserChanged] = useState(false);
+  const valueFade = userChanged ? "fade-in" : "";
+  const reloadFade = userChanged ? "fade-in-base" : "";
   const publicData = isSupabaseConfigured();
   const closeKey = JSON.stringify([savedCodes, horizon, onboardingState.mode, onboardingState.userId, requestVersion]);
   const [closeResult, setCloseResult] = useState<{ key: string; closes: LatestCloses; error: string } | null>(null);
@@ -229,6 +233,7 @@ export default function Dashboard(initialData: DashboardData) {
   function retryAuthenticatedData() {
     setAuthenticatedResult(null);
     setRequestVersion((version) => version + 1);
+    setUserChanged(true);
   }
 
   return (
@@ -271,7 +276,7 @@ export default function Dashboard(initialData: DashboardData) {
           <>
             <section aria-labelledby="today-summary" className="flex flex-col gap-2 px-1">
               {staleLabel(summaryAsOf) && <span className="text-2xs text-muted tabular-nums">{summaryAsOf.replaceAll("-", ".")} 기준</span>}
-              <h1 id="today-summary" className="text-3xl font-semibold">
+              <h1 key={summary} id="today-summary" className={`text-3xl font-semibold ${valueFade}`}>
                 {summary}
               </h1>
               <Link
@@ -298,7 +303,7 @@ export default function Dashboard(initialData: DashboardData) {
                         label={<><span aria-hidden className="px-1 text-muted">ⓘ</span><span className="sr-only">1주와 4주 설명 보기</span></>}>
                         <p className="m-0">{HORIZON_WHY}</p>
                       </MarketDetail>
-                      <Segmented label="신호 기간" value={horizon} options={[[5, "1주"], [20, "4주"]]} onChange={chooseHorizon} />
+                      <Segmented label="신호 기간" value={horizon} options={[[5, "1주"], [20, "4주"]]} onChange={(next) => { setUserChanged(true); chooseHorizon(next); }} />
                     </>}
                   />
                   {loadingCloses ? <div role="status" aria-label="보유 종목 신호 불러오는 중" className="surface h-[330px] animate-pulse" />
@@ -306,7 +311,7 @@ export default function Dashboard(initialData: DashboardData) {
                       <p className="text-sm text-body">{closesError}</p>
                       <button type="button" className="btn-secondary self-end" onClick={retryAuthenticatedData}>다시 시도</button>
                     </div>
-                    : <PortfolioHeatmap holdings={activeHoldings} withoutSignalCount={holdingsWithoutSignal} horizon={horizon} />}
+                    : <div key={horizon} className={reloadFade}><PortfolioHeatmap holdings={activeHoldings} withoutSignalCount={holdingsWithoutSignal} horizon={horizon} /></div>}
                 </div>
                 {changes && changeKey !== "[]" && <DailyChanges changes={changes} />}
                 {watchlist.length > 0 && (
@@ -319,12 +324,13 @@ export default function Dashboard(initialData: DashboardData) {
                           <li key={code}>
                             <Link
                               href={`/stocks/${code}`}
-                              className="flex min-h-11 items-center gap-2 px-6 py-3 text-ink hover:bg-field hover:text-ink hover:no-underline"
+                              className="row-press flex min-h-11 items-center gap-2 px-6 py-3 text-ink hover:bg-field hover:text-ink hover:no-underline"
                             >
                               <span className="min-w-0 truncate text-sm font-medium">{name}</span>
                               <span className="flex-1 text-2xs text-muted tabular-nums">{code}</span>
                               <span
-                                className="flex-none text-sm font-semibold"
+                                key={`${horizon}-${loadingCloses}`}
+                                className={`flex-none text-sm font-semibold ${valueFade}`}
                                 style={{ color: light ? SIGNAL_META[light].ink : "var(--color-muted)" }}
                               >
                                 {loadingCloses ? "불러오는 중" : light ? SIGNAL_META[light].label : "오늘 신호 없음"}
@@ -363,7 +369,7 @@ export default function Dashboard(initialData: DashboardData) {
                     )}
                   </div>
                 ) : (
-                  <div className="group-list">
+                  <div key={horizon} className={`group-list ${reloadFade}`}>
                     {[...visibleStrong.filter(({ direction }) => direction === "up"), ...visibleStrong.filter(({ direction }) => direction === "down")]
                       .map((signal) => <StrongRow key={signal.code} signal={signal} />)}
                     {visibleAlerts.map((stock) => <StockRow key={stock.code} stock={stock} horizon={horizon} />)}
@@ -435,7 +441,7 @@ function StrongRow({ signal }: { signal: StrongSignal }) {
     <Link
       href={`/stocks/${signal.code}`}
       data-stock-row={signal.code}
-      className="flex min-h-11 items-center gap-2 px-6 py-3 text-ink transition-colors hover:bg-field hover:text-ink hover:no-underline"
+      className="row-press flex min-h-11 items-center gap-2 px-6 py-3 text-ink transition-colors hover:bg-field hover:text-ink hover:no-underline"
     >
       <span className="min-w-0 truncate text-sm font-medium">{signal.name}</span>
       <span className="flex-1 text-2xs text-muted tabular-nums">{signal.code}</span>

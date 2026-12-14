@@ -24,6 +24,9 @@ export default function MarketDetail({
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  // 닫을 때 120ms 사라지는 모션이 끝날 때까지 남긴다(.pop-in[data-closing]의 animationend에서 뗀다)
+  const [rendered, setRendered] = useState(false);
+  if (open && !rendered) setRendered(true);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const openedByHover = useRef(false);
   const cancelClose = () => {
@@ -94,17 +97,20 @@ export default function MarketDetail({
       >
         {label}
       </button>
-      {open &&
+      {rendered &&
         createPortal(
           <div
             ref={panel}
+            data-closing={open ? undefined : ""}
+            inert={!open}
+            onAnimationEnd={() => { if (!open) setRendered(false); }}
             onPointerEnter={enter}
             onPointerLeave={leave}
             id={id}
             role="region"
             aria-label={title}
             style={{ top: position.top, left: position.left }}
-            className="glass fixed z-50 w-[min(320px,calc(100vw-32px))] rounded-md bg-white/90 p-4 text-xs text-body"
+            className="pop-in glass fixed z-50 w-[min(320px,calc(100vw-32px))] rounded-md bg-white/90 p-4 text-xs text-body"
           >
             {children}
           </div>,
