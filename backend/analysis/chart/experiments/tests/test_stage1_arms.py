@@ -53,3 +53,29 @@ def test_herding_disposition_uses_only_days_before():
     # 기준일 당일 가격까지 바꿔도 그날 값은 같아야 한다(다음 거래일 행부터 쓴다)
     changed = arms.herding_disposition(perturb(frame, CUTOFF, ["Close", "Volume"]), {})
     assert_same_until(base, changed, CUTOFF, columns)
+
+
+def kospi(root, seed=2):
+    rng = np.random.default_rng(seed)
+    (root / "benchmarks").mkdir(exist_ok=True)
+    frame = pd.DataFrame({"Date": DAYS, "Close": 2000 * np.exp(np.cumsum(rng.normal(0, 0.01, len(DAYS))))})
+    frame.to_parquet(root / "benchmarks/KOSPI.parquet")
+    return frame
+
+
+def test_market_vol_uses_only_days_up_to_d(tmp_path):
+    columns = ["mkt_fear_greed_x_vol", "mkt_vol20_x_vol", "mkt_breadth_x_vol"]
+    frame, index = panel(), kospi(tmp_path)
+    base = arms.market_vol(frame, {"dataset_root": tmp_path})
+    after = CUTOFF + pd.Timedelta(days=1)
+    perturb(index, after, ["Close"]).to_parquet(tmp_path / "benchmarks/KOSPI.parquet")
+    changed = arms.market_vol(perturb(frame, after, ["Close", "Volume"]), {"dataset_root": tmp_path})
+    assert_same_until(base, changed, CUTOFF, columns)
+
+
+def test_causal_z_ignores_the_current_value_in_its_baseline():
+    series = pd.Series(np.arange(300, dtype=float))
+    z = arms.causal_z(series)
+    spiked = series.copy()
+    spiked.iloc[200] = 1e6
+    assert arms.causal_z(spiked).iloc[:200].equals(z.iloc[:200]) and arms.causal_z(spiked).iloc[200] > 1000
