@@ -109,6 +109,8 @@ backend/analysis/chart/experiments/configs/*
 !backend/analysis/chart/experiments/configs/holdout_2025_h20.yaml
 !backend/analysis/chart/experiments/configs/sliding_2019_2025_h5.yaml
 !backend/analysis/chart/experiments/configs/sliding_2019_2025_h20.yaml
+!backend/analysis/chart/experiments/configs/stage1_2016_2025_h5.yaml
+!backend/analysis/chart/experiments/configs/stage1_2016_2025_h20.yaml
 !backend/analysis/chart/experiments/configs/sliding_2016_2026_h5.yaml
 !backend/analysis/chart/experiments/configs/sliding_2016_2026_h20.yaml
 !backend/analysis/chart/experiments/configs/sliding_2016_2026_h5_flow.yaml
