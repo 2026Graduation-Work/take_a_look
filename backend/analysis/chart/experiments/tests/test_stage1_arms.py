@@ -1,5 +1,7 @@
 """arm 피처가 d 이전(또는 계획서가 정한 같은 날) 자료만 쓰는지: d 뒤 자료를 바꿔도 d까지의 값이 같아야 한다."""
 
+import json
+
 import numpy as np
 import pandas as pd
 import pandas.testing as pdt
@@ -79,3 +81,25 @@ def test_causal_z_ignores_the_current_value_in_its_baseline():
     spiked = series.copy()
     spiked.iloc[200] = 1e6
     assert arms.causal_z(spiked).iloc[:200].equals(z.iloc[:200]) and arms.causal_z(spiked).iloc[200] > 1000
+
+
+def freesis(root, credit):
+    (root / "freesis").mkdir(exist_ok=True)
+    rows = [{"TMPV1": d.strftime("%Y%m%d"), "TMPV3": float(v)} for d, v in zip(DAYS, credit)]
+    (root / "freesis/STATSCU0100000070BO_2019.json").write_text(json.dumps({"ds1": rows[::-1]}))
+    return root / "freesis"
+
+
+def test_credit_uses_values_two_trading_days_before(tmp_path):
+    rng = np.random.default_rng(3)
+    credit = 1e7 * np.exp(np.cumsum(rng.normal(0, 0.01, len(DAYS))))
+    frame = panel()
+    base = arms.credit_vol(frame, {"freesis": freesis(tmp_path, credit)})
+    spiked = credit.copy()
+    spiked[DAYS.get_loc(CUTOFF) - 1:] *= 3  # d-1부터 바꿔도 d까지 값은 그대로(2거래일 시차)
+    changed = arms.credit_vol(perturb(frame, CUTOFF + pd.Timedelta(days=1), ["Close"]),
+                              {"freesis": freesis(tmp_path, spiked)})
+    assert_same_until(base, changed, CUTOFF, ["credit_x_vol"])
+    next_day = DAYS[DAYS.get_loc(CUTOFF) + 1]  # d+1은 d-1 값을 쓰므로 달라져야 한다
+    assert not np.allclose(changed.loc[changed.Date.eq(next_day), "credit_x_vol"],
+                           base.loc[base.Date.eq(next_day), "credit_x_vol"])
