@@ -123,7 +123,9 @@ function DemoAccountBanner() {
       className="bg-track px-4 py-2 text-center text-xs font-medium text-body"
     >
       데모 계정
-      <span className="font-normal">, 예시 데이터로 둘러보는 중이에요. 설문 결과, 보유 종목, 관심 종목과 메모는 이 브라우저에만 저장돼요.</span>
+      {/* 좁은 화면은 한 줄(12/14 결정) */}
+      <span className="font-normal sm:hidden">, 예시 데이터는 이 브라우저에만 저장돼요.</span>
+      <span className="hidden font-normal sm:inline">, 예시 데이터로 둘러보는 중이에요. 설문 결과, 보유 종목, 관심 종목과 메모는 이 브라우저에만 저장돼요.</span>
     </div>
   );
 }

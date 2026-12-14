@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
+import { useOverflowHint } from "@/lib/use-overflow-hint";
 import { TIP_TOPICS, tipDetailTopic, tipHref, tipReturnPath, tipTopic, type TipTopic } from "@/lib/tip-navigation";
 
 // 11/28: 왼쪽 주제 칸이 제목을 밀어 용어 모음, 이용 안내와 시작선이 달라서 모든 폭에서 제목 위 칩 한 줄로 둔다
@@ -11,10 +12,11 @@ export default function TipTopicNavigation({ topicsById }: { topicsById: Readonl
   const itemTopic = id && Object.hasOwn(topicsById, id) ? topicsById[id] : undefined;
   const topic = itemTopic ? tipDetailTopic(query.get("category"), itemTopic) : tipTopic(query.get("category"));
   const returnTo = tipReturnPath(query.get("returnTo"));
+  const listRef = useOverflowHint<HTMLUListElement>();
 
   return (
     <nav aria-label="알고 계셨나요? 주제">
-      <ul className="m-0 flex list-none gap-1 overflow-x-auto p-0 [scrollbar-width:none] sm:gap-2">
+      <ul ref={listRef} className="m-0 flex list-none gap-1 overflow-x-auto p-0 [scrollbar-width:none] sm:gap-2">
         {(Object.keys(TIP_TOPICS) as TipTopic[]).map(key => (
           <li key={key}>
             <Link
