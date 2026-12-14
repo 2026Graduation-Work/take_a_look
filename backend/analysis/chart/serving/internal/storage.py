@@ -364,6 +364,9 @@ class SupabaseStore:
         return rows[0] if rows else None
 
 
+    def last_published_as_of(self):
+        return self._request("POST", "/rest/v1/rpc/budget_usage", {})["last_published_as_of"]
+
     def publish(self, batch, snapshots, releases):
         if isinstance(releases, dict):
             releases = _pack_releases(releases)

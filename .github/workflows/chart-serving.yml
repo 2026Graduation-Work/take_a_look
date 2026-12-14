@@ -159,9 +159,11 @@ jobs:
           REPLAY: ${{ inputs.replay }}
           REQUESTED_AS_OF: ${{ inputs.as_of }}
           DRY_RUN: ${{ inputs.dry_run }}
+          BACKUP: ${{ github.event.schedule == '17 21 * * 1-5' || inputs.backup_check == true }}
         run: |
           args=(--publish)
           if [ "$DRY_RUN" = "true" ]; then args=(--dry-run); fi
+          if [ "$BACKUP" = "true" ] && [ -z "$REQUESTED_AS_OF" ]; then args+=(--backup); fi
           if [ "$REPLAY" = "true" ]; then args+=(--replay); fi
           if [ -n "$REQUESTED_AS_OF" ]; then
             args+=(--as-of "$REQUESTED_AS_OF")
