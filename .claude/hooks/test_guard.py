@@ -32,7 +32,7 @@ class Guard(unittest.TestCase):
 
     def test_protect_bash_keeps_blocking_paths_outside_text(self):
         for command in ["bash <<'EOF'\ncat .env\nEOF", "git add .env.local", "sh -lc 'source ./.env'",
-                        'echo "메모" && cat .env', "tool --body x .env"]:
+                        'echo "메모" && cat .env', "tool --body x .env", 'cat ".env"', "source './app/.env.local'"]:
             self.assertTrue(guard.protect({"command": command}, "Bash"), command)
 
     def test_protect_bash_ignores_text_12_14_false_positives(self):

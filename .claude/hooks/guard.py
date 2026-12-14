@@ -3,7 +3,7 @@
 
 - protect: .env 류(비밀키) 읽기, 수정 금지. 템플릿 .env.example은 허용(권한 deny glob으로는 이 예외를 못 만든다, #10).
   Bash에서는 .env 류를 파일 경로로 쓴 단어만 막는다(cat .env, source .env, < .env, cp, --env-file=.env, bash -c "...").
-  따옴표 안 글자, heredoc 본문(셸에 넘기는 heredoc은 제외), -m/--body/--title 값은 보지 않는다(12/14 오탐 5건 뒤 완화)
+  따옴표 안 글, 패턴, heredoc 본문(셸에 넘기는 heredoc은 제외), -m/--body/--title 값은 보지 않는다(12/14 오탐 5건 뒤 완화). 따옴표로 감싼 경로 하나는 막는다
 - push: 강제 push(--force, -f, --force-with-lease, +refspec)와 원격 삭제 push(--delete, -d, :브랜치) 금지. bash -c, eval로 감싼 실행 자리도 본다. 커밋 메시지, echo 안 글자는 보지 않는다. main은 Ruleset이 막지만 다른 브랜치는 뚫려 있다
 - commit: git commit 전에 바뀐 영역의 빠른 검사만 돌린다. 느린 검사(전체 테스트, build)는 CI 필수 체크에 맡긴다
 
@@ -60,7 +60,8 @@ def strip_heredocs(text: str) -> str:
 
 
 def env_path(word: str) -> bool:
-    name = Path(word.removeprefix("--env-file=").lstrip("<")).name
+    # 따옴표로 감싼 경로("./.env")도 경로다. 글(공백), 패턴('.env*')은 이름이 통째로 맞지 않아 걸리지 않는다
+    name = Path(word.removeprefix("--env-file=").lstrip("<").strip("'\"")).name
     return bool(ENV_FILE.fullmatch(name)) and name != ".env.example"
 
 
@@ -72,8 +73,8 @@ def protect_bash(text: str, depth: int = 0) -> str | None:
                 return reason
         after_text_flag = False
         for word in words:
-            quoted = word[:1] in "'\"" or word.split("=")[0] in TEXT_FLAGS and "=" in word
-            if not (after_text_flag or quoted) and env_path(word):
+            text_value = "=" in word and word.split("=")[0] in TEXT_FLAGS
+            if not (after_text_flag or text_value) and env_path(word):
                 return ("Bash 명령이 .env 비밀키 파일을 경로로 씁니다. 값을 AI가 보면 안 돼요. "
                         "필요한 변수 이름은 .env.example에, 값은 사람이 직접 넣어 주세요.")
             after_text_flag = word in TEXT_FLAGS
