@@ -2,7 +2,8 @@
 종료 코드 2만 도구 실행을 막는다(1은 알림만). 막은 이유는 stderr로 Claude에게 간다.
 
 - protect: .env 류(비밀키) 읽기, 수정 금지. 템플릿 .env.example은 허용(권한 deny glob으로는 이 예외를 못 만든다, #10).
-  Bash 명령 안에 .env 파일 이름이 있어도 막는다(cat .env, source .env, < .env, bash -c "...")
+  Bash에서는 .env 류를 파일 경로로 쓴 단어만 막는다(cat .env, source .env, < .env, cp, --env-file=.env, bash -c "...").
+  따옴표 안 글자, heredoc 본문(셸에 넘기는 heredoc은 제외), -m/--body/--title 값은 보지 않는다(12/14 오탐 5건 뒤 완화)
 - push: 강제 push(--force, -f, --force-with-lease, +refspec)와 원격 삭제 push(--delete, -d, :브랜치) 금지. bash -c, eval로 감싼 실행 자리도 본다. 커밋 메시지, echo 안 글자는 보지 않는다. main은 Ruleset이 막지만 다른 브랜치는 뚫려 있다
 - commit: git commit 전에 바뀐 영역의 빠른 검사만 돌린다. 느린 검사(전체 테스트, build)는 CI 필수 체크에 맡긴다
 
@@ -26,7 +27,10 @@ CHECKS = [
 ]
 
 
-ENV_NAME = re.compile(r"(?<![\w.])\.env(?:\.[\w-]+)*(?![\w.-])")
+ENV_FILE = re.compile(r"\.env(?:\.[\w-]+)*")
+# 값이 글(메시지, 본문)인 옵션. 다음 단어를 경로로 보지 않는다
+TEXT_FLAGS = {"-m", "--message", "--body", "--title"}
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)([\w.-]+)\1")
 
 
 def protect(tool_input: dict, tool_name: str = "") -> str | None:
@@ -40,15 +44,39 @@ def protect(tool_input: dict, tool_name: str = "") -> str | None:
     return f"{name}는 비밀키 파일이라 Claude가 고치지 않아요. 바꿀 값은 사람이 직접 넣어 주세요."
 
 
-def protect_bash(text: str) -> str | None:
-    for words in commands(text):
-        # shortcut: git, gh는 건너뛴다(커밋 메시지, PR 본문의 ".env" 글자). 변수로 이름을 돌려 쓰면 못 잡는다
-        if Path(words[0]).name in {"git", "gh"}:
+def strip_heredocs(text: str) -> str:
+    """heredoc 본문을 지운다. 셸(bash, sh 등)에 넘기는 heredoc은 실행될 명령이라 남긴다."""
+    out, end = [], None
+    for line in text.split("\n"):
+        if end is not None:
+            if line.strip() == end:
+                end = None
             continue
+        out.append(line)
+        match = HEREDOC.search(line)
+        if match and not any(Path(w).name in SHELLS for w in line[:match.start()].split()):
+            end = match.group(2)
+    return "\n".join(out)
+
+
+def env_path(word: str) -> bool:
+    name = Path(word.removeprefix("--env-file=").lstrip("<")).name
+    return bool(ENV_FILE.fullmatch(name)) and name != ".env.example"
+
+
+def protect_bash(text: str, depth: int = 0) -> str | None:
+    # shortcut: 변수나 글롭으로 이름을 돌려 쓰거나 스크립트 안에서 여는 것은 못 잡는다
+    for words in commands(strip_heredocs(text), posix=False):
+        for script in inner(words) if depth < 3 else []:
+            if reason := protect_bash(script.strip("'\""), depth + 1):
+                return reason
+        after_text_flag = False
         for word in words:
-            if any(m != ".env.example" for m in ENV_NAME.findall(word)):
-                return ("Bash 명령에 .env 비밀키 파일이 들어 있어 막아 둡니다. 값을 AI가 보면 안 돼요. "
+            quoted = word[:1] in "'\"" or word.split("=")[0] in TEXT_FLAGS and "=" in word
+            if not (after_text_flag or quoted) and env_path(word):
+                return ("Bash 명령이 .env 비밀키 파일을 경로로 씁니다. 값을 AI가 보면 안 돼요. "
                         "필요한 변수 이름은 .env.example에, 값은 사람이 직접 넣어 주세요.")
+            after_text_flag = word in TEXT_FLAGS
     return None
 
 
@@ -59,9 +87,9 @@ DELETE = re.compile(r"--delete|-[a-zA-Z]*d[a-zA-Z]*|:.+")
 SHELLS = {"bash", "sh", "zsh", "dash"}
 
 
-def commands(text: str) -> list[list[str]]:
-    """셸 명령 줄을 ; & | 줄바꿈으로 나눈 단어 목록들. 따옴표 안 글자는 나누지 않는다."""
-    lexer = shlex.shlex(text, posix=True, punctuation_chars=";&|\n")
+def commands(text: str, posix: bool = True) -> list[list[str]]:
+    """셸 명령 줄을 ; & | 줄바꿈으로 나눈 단어 목록들. 따옴표 안 글자는 나누지 않는다(posix=False면 따옴표를 남긴다)."""
+    lexer = shlex.shlex(text, posix=posix, punctuation_chars=";&|\n")
     lexer.whitespace, lexer.whitespace_split = " \t\r", True
     try:
         words = list(lexer)
