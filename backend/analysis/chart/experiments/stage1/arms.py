@@ -16,5 +16,6 @@ ARMS = {
     "0_baseline": {},
     "1_rank": {"transform": "rank"},
     "2_lambdarank": {"target": "decile"},
+    "2p_zscore": {"target": "zscore"},
 }
 ORDER = list(ARMS)

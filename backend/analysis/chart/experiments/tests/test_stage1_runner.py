@@ -59,3 +59,9 @@ def test_lambdarank_groups_follow_sorted_dates():
     params = next_arm.lgb_params({"model": {"params": {"class_weight": "balanced", "n_estimators": 5}}},
                                  "decile", 42, 2)
     assert params["objective"] == "lambdarank" and "num_class" not in params and "class_weight" not in params
+
+
+def test_zscore_regression_params():
+    params = next_arm.lgb_params({"model": {"params": {"class_weight": "balanced"}}}, "zscore", 43, 16)
+    assert (params["objective"], params["random_state"], params["n_jobs"]) == ("regression", 43, 16)
+    assert "num_class" not in params and "class_weight" not in params
