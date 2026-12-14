@@ -190,8 +190,9 @@ summary::-webkit-details-marker {
   }
   @media (min-width: 40rem) { .page { padding-inline: 1.5rem; } }
   @media (min-width: 64rem) { .page { padding-inline: 2rem; } }
-  .page-narrow :where(p, dd, li),
-  .page-wide :where(p, dd, li) { max-width: 60rem; }
+  /* 줄 제한은 글 목록에만. 카드와 표 행(list-none 목록의 li)은 컨테이너 폭을 그대로 쓴다(12/14: 팁 카드, 보유 행이 머리글과 어긋남) */
+  .page-narrow :where(p, dd, :not(.list-none) > li),
+  .page-wide :where(p, dd, :not(.list-none) > li) { max-width: 60rem; }
   /* 버튼 3종: 기본(초록, 화면에 하나) · 보조(회색 면) · 글자 */
   .btn-primary,
   .btn-secondary {
