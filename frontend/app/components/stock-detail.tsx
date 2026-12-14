@@ -28,6 +28,7 @@ import TermLabel from "./term-tip";
 import { costBasis, parseSavedHoldings } from "@/lib/holdings-rules";
 import { loadLatestCloses, type LatestCloses } from "@/lib/latest-closes";
 import { getSupabaseClient } from "@/lib/supabase";
+import { useOverflowHint } from "@/lib/use-overflow-hint";
 import { getSavedHoldingsSnapshot, getServerHoldingsSnapshot, subscribeToSavedHoldings } from "@/lib/save-holdings";
 import PriceHistoryChart from "./price-history-chart";
 import PriceEventPanel from "./price-event-panel";
@@ -141,6 +142,7 @@ export default function StockDetailView({
   const currentMarketStatus = useMarketStatus(marketStatus);
   const bit = styleAxes ? classifyBit(styleAxes) : null;
   const selectedTab = useSyncExternalStore(subscribeToStockTab, stockTabFromLocation, () => "overview" as const);
+  const tablistRef = useOverflowHint<HTMLDivElement>();
   const tabRefs = useRef<Partial<Record<StockTab, HTMLButtonElement | null>>>({});
   const [query, setQuery] = useState("");
   const savedList = parseSavedHoldings(
@@ -378,6 +380,7 @@ export default function StockDetailView({
         {/* 가이드는 넓은 화면에서 탭 줄 오른쪽 끝, 좁은 화면에서는 탭 위 오른쪽(탭이 넘치지 않게) */}
         <div className="flex min-w-0 flex-wrap items-end gap-x-2 border-b border-line">
         <div
+          ref={tablistRef}
           role="tablist"
           aria-label="종목 상세"
           data-reading-tablist

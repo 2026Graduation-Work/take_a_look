@@ -278,6 +278,18 @@ summary::-webkit-details-marker {
       var(--shadow-lift);
   }
   /* 헤더처럼 화면 끝에 붙은 막대는 그림자·둥근 윤곽 없이 아래 선만 둔다 */
+  /* 가로로 넘치는 탭 줄: 오른쪽 끝을 흐리게 해 더 있다는 단서(lib/use-overflow-hint) */
+  [data-more] {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  }
+  /* 좁은 화면(640px 미만)의 비교 표는 행마다 카드처럼 쌓는다. 칸 이름은 td의 data-label */
+  @media (max-width: 39.99rem) {
+    .stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .stack-table tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .stack-table tbody tr > th { grid-column: 1 / -1; padding-bottom: 0; }
+    .stack-table tbody td::before { content: attr(data-label); display: block; font-size: var(--text-2xs); color: var(--color-muted); font-weight: 400; }
+  }
   .glass-bar {
     background: rgb(255 255 255 / 0.72);
     -webkit-backdrop-filter: blur(20px) saturate(180%);
