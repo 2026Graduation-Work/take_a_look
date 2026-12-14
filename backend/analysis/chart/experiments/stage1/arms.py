@@ -7,7 +7,15 @@ arm마다 기준선과 다른 점 하나만 둔다.
 """
 
 
+import numpy as np
+import pandas as pd
 from experiments.features.psychology.market_psychology import build_psychology_features
+
+Z_WINDOW, Z_MIN = 250, 120  # 직전 250거래일(t-1까지). 최소 120일은 1차 선별(screen.py, kofia_screen.py)과 같다
+
+
+def _keys(panel):
+    return ["Code", "SegmentId"] if "SegmentId" in panel else ["Code"]
 
 
 def _psychology(panel):
@@ -24,6 +32,39 @@ def herding_disposition(panel, context):
             [["Date", "Code", "psych_herding", "psych_disposition"]])
 
 
+def causal_z(series, window=Z_WINDOW, min_periods=Z_MIN):
+    """t의 값을 t-1까지 직전 window개 값의 평균과 표준편차로 표준화한다."""
+    past = series.rolling(window, min_periods=min_periods)
+    return (series - past.mean().shift(1)) / past.std().shift(1)
+
+
+def vol60_percentile(panel):
+    """같은 날 종목 안 60거래일 일간 로그수익률 표준편차의 백분위."""
+    frame = panel.sort_values(["Code", "Date"], kind="stable")
+    keys = [frame[k] for k in _keys(frame)]
+    log_return = np.log(frame.Close / frame.groupby(keys).Close.shift(1))
+    vol = log_return.groupby(keys).transform(lambda s: s.rolling(60, min_periods=60).std())
+    frame = frame[["Date", "Code"]].assign(vol60=vol.to_numpy())
+    return frame.assign(vol_pct=frame.groupby("Date").vol60.rank(pct=True)).drop(columns="vol60")
+
+
+def market_vol(panel, context):
+    """④ z(KOSPI 공포·탐욕 20일), z(KOSPI 20일 실현 변동성), z(확산) 각각 × 같은 날 60일 변동성 백분위."""
+    kospi = pd.read_parquet(context["dataset_root"] / "benchmarks/KOSPI.parquet")
+    close = kospi.assign(Date=pd.to_datetime(kospi.Date).dt.normalize()).set_index("Date").Close.sort_index()
+    log_return = np.log(close / close.shift(1))
+    breadth = _psychology(panel).groupby("Date").psych_fear_greed.mean()  # 같은 날(계산일) 종목 공포·탐욕 평균
+    market = pd.DataFrame({
+        "fear_greed": np.tanh(log_return.rolling(20).sum() / (log_return.rolling(20).std() * np.sqrt(20))),
+        "vol20": log_return.rolling(20).std() * np.sqrt(252),
+        "breadth": breadth.reindex(close.index),
+    }).apply(causal_z)
+    rows = vol60_percentile(panel)
+    z, pct = market.reindex(rows.Date).to_numpy(), rows.vol_pct.to_numpy()
+    return rows[["Date", "Code"]].assign(mkt_fear_greed_x_vol=z[:, 0] * pct, mkt_vol20_x_vol=z[:, 1] * pct,
+                                         mkt_breadth_x_vol=z[:, 2] * pct)
+
+
 def rank_by_date(frame, features):
     """① 같은 날 종목 안 백분위 순위(동점 평균, 결측 그대로). 그날 값만 쓴다."""
     return frame.groupby("Date")[features].rank(pct=True, method="average")
@@ -35,5 +76,6 @@ ARMS = {
     "2_lambdarank": {"target": "decile"},
     "2p_zscore": {"target": "zscore"},
     "3_herding_disposition": {"extra": herding_disposition},
+    "4_market_vol": {"extra": market_vol},
 }
 ORDER = list(ARMS)
