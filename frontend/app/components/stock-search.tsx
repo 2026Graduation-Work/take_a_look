@@ -5,7 +5,19 @@ import { useState } from "react";
 import { useStockSearch } from "./use-stock-search";
 
 // 국내 ETF 운용사 상표로 시작하거나 ETF, ETN이 들어간 검색어. 결과가 없을 때 안내 문구만 바꾼다(#552)
-const FUND_QUERY = /^(kodex|tiger|ace|sol|rise|kbstar|hanaro|arirang|plus|kosef|kiwoom|timefolio|koact|1q)(?![a-z])|etf|etn/;
+// 결과가 0개일 때 검색어 모양만 보고 아직 다루지 않는 상품군을 알린다(외부 호출 없음, #552 #593). 위에서부터 먼저 맞는 것
+const UNSUPPORTED: [RegExp, string][] = [
+  [/^(kodex|tiger|ace|sol|rise|kbstar|hanaro|arirang|plus|kosef|kiwoom|timefolio|koact|1q)(?![a-z])|etf|etn/, "ETF, ETN은"],
+  [/코인|비트코인|이더리움|리플|솔라나|도지|가상자산|암호화폐|^(btc|eth|xrp|sol|doge)$/, "가상자산은"],
+  [/채권|국채|국고채|회사채|공사채|금융채/, "채권은"],
+  [/펀드|tdf/, "펀드는"],
+  [/els|dls|elw|선물|옵션/, "ELS, ELW, 선물, 옵션은"],
+  [/^[a-z]{1,5}(\.[a-z]{1,2})?$/, "해외 주식은"],
+];
+
+function unsupportedLabel(keyword: string) {
+  return UNSUPPORTED.find(([pattern]) => pattern.test(keyword))?.[1];
+}
 
 export default function StockSearch({ query, onQueryChange }: { query: string; onQueryChange: (value: string) => void }) {
   const { matches, loaded } = useStockSearch(query);
@@ -49,7 +61,7 @@ export default function StockSearch({ query, onQueryChange }: { query: string; o
       )}
       {open && keyword && loaded && matches.length === 0 && (
         <p role="status" className="glass absolute inset-x-0 top-12 z-50 m-0 rounded-md bg-white/90 px-4 py-3 text-sm text-body">
-          {FUND_QUERY.test(keyword) ? "ETF, ETN은 아직 다루지 않아요." : "찾는 종목이 없어요."} 현재는 코스피 종목만 제공해요.
+          {unsupportedLabel(keyword) ? `${unsupportedLabel(keyword)} 아직 다루지 않아요.` : "찾는 종목이 없어요."} 현재는 코스피 종목만 제공해요.
         </p>
       )}
     </div>

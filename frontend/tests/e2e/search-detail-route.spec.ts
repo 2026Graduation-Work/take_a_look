@@ -63,6 +63,10 @@ for (const mode of ["데모", "로그인"]) {
     const empty = page.getByRole("status").filter({ hasText: "현재는 코스피 종목만 제공해요." });
     await search.fill("kodex 200");
     await expect(empty).toHaveText("ETF, ETN은 아직 다루지 않아요. 현재는 코스피 종목만 제공해요.");
+    for (const [keyword, label] of [["AAPL", "해외 주식은"], ["비트코인", "가상자산은"], ["국고채 3년", "채권은"], ["TDF 2045", "펀드는"], ["삼성 ELS", "ELS, ELW, 선물, 옵션은"]]) {
+      await search.fill(keyword);
+      await expect(empty).toHaveText(`${label} 아직 다루지 않아요. 현재는 코스피 종목만 제공해요.`);
+    }
     await search.fill("없는종목");
     await expect(empty).toHaveText("찾는 종목이 없어요. 현재는 코스피 종목만 제공해요.");
     await search.fill("005930");
