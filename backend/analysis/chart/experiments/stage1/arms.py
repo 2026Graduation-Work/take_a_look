@@ -7,10 +7,14 @@ arm마다 기준선과 다른 점 하나만 둔다.
 """
 
 
+import json
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from experiments.features.psychology.market_psychology import build_psychology_features
 
+CREDIT_LAG = 2  # 금투협 통계는 하루 이틀 뒤 공개된다. 2거래일 전 값만 쓴다(kofia_screen.py와 같음)
 Z_WINDOW, Z_MIN = 250, 120  # 직전 250거래일(t-1까지). 최소 120일은 1차 선별(screen.py, kofia_screen.py)과 같다
 
 
@@ -65,6 +69,30 @@ def market_vol(panel, context):
                                          mkt_breadth_x_vol=z[:, 2] * pct)
 
 
+def credit_series(folder):
+    """FreeSIS 원본(STATSCU0100000070BO_<연도>.json)의 유가증권 신용융자(TMPV3)."""
+    paths = sorted(Path(folder).glob("STATSCU0100000070BO_*.json"))
+    if not paths:
+        raise FileNotFoundError(f"FreeSIS 신용융자 원본이 없습니다: {folder}")
+    rows = [row for path in paths for row in json.loads(path.read_text())["ds1"]]
+    frame = pd.DataFrame({"Date": pd.to_datetime([r["TMPV1"] for r in rows], format="%Y%m%d"),
+                          "credit": [float(r["TMPV3"]) for r in rows]})
+    if frame.Date.duplicated().any():
+        raise ValueError("FreeSIS 신용융자 날짜가 중복됩니다")
+    return frame.set_index("Date").credit.sort_index()
+
+
+def credit_vol(panel, context):
+    """⑥ z(유가증권 신용융자 20일 변화율)의 2거래일 전 값 × 같은 날 60일 변동성 백분위."""
+    if context.get("freesis") is None:
+        raise ValueError("⑥에는 --freesis(FreeSIS 원본 폴더)가 필요합니다")
+    z = causal_z(credit_series(context["freesis"]).pct_change(20, fill_method=None)).shift(CREDIT_LAG)
+    rows = vol60_percentile(panel)
+    days = pd.DatetimeIndex(sorted(rows.Date.unique()))
+    lagged = z.reindex(z.index.union(days)).ffill().reindex(days)  # 그날까지 공개된 가장 최근 값
+    return rows[["Date", "Code"]].assign(credit_x_vol=rows.Date.map(lagged).to_numpy() * rows.vol_pct.to_numpy())
+
+
 def rank_by_date(frame, features):
     """① 같은 날 종목 안 백분위 순위(동점 평균, 결측 그대로). 그날 값만 쓴다."""
     return frame.groupby("Date")[features].rank(pct=True, method="average")
@@ -77,5 +105,6 @@ ARMS = {
     "2p_zscore": {"target": "zscore"},
     "3_herding_disposition": {"extra": herding_disposition},
     "4_market_vol": {"extra": market_vol},
+    "6_credit_vol": {"extra": credit_vol},
 }
 ORDER = list(ARMS)
