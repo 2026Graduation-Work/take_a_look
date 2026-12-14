@@ -30,7 +30,7 @@
 | 보유 종목 `/portfolio` | 24 | 2,371KB | 339KB | 2 | 없음 |
 
 - 12/14 후속: 공식 글자 범위 분할본(`app/fonts/pretendard-dynamic-subset/`)으로 바꿈. 같은 방법 로컬 운영 빌드에서 대시보드 전송량 2,566KB → 847KB, 글꼴 2,010KB(1개) → 276KB(11개)
-- 가장 큰 파일은 `PretendardVariable.woff2` 2,010KB다(`frontend/app/layout.tsx`의 `next/font/local`, 원본 `app/fonts/PretendardVariable.woff2` 2.06MB). 한 번 받으면 브라우저 캐시를 쓰지만 첫 방문은 매번 이 크기다
+- 가장 큰 파일은 `PretendardVariable.woff2` 2,010KB다(`frontend/app/layout.tsx`의 `next/font/local`, 원본 `app/fonts/PretendardVariable.woff2` 2.06MB, 12/14 삭제. #618 뒤로는 글자 범위별 분할본만 쓴다). 한 번 받으면 브라우저 캐시를 쓰지만 첫 방문은 매번 이 크기다
 - JS 중 가장 큰 덩어리는 대시보드 75KB, 상세 139KB(차트 포함 추정) 한 개씩
 - 화면을 옮길 때마다 `market_status`와 `latest_chart_signal_snapshots`(종가) 요청이 다시 나간다. 한 화면 안 중복은 아니다. 개선 후보: 세션 동안 메모리 캐시. 위험도 낮음(기준일이 바뀌는 시각 처리 필요), 효과 화면 이동당 요청 2개
 - 대시보드 Supabase 9건: 시장 상태, 종가, 배치 2개, 신호 스냅숏, 뉴스 점수, 수급, 공시, 종목 위험 태그. 공시, 수급, 뉴스 점수 3건은 보유와 관심 종목 코드로 한 번에 묶어 부른다(N+1 아님)

@@ -30,6 +30,21 @@ class Guard(unittest.TestCase):
                         'git commit -m "fix .env 읽기 차단"', 'gh pr create --body ".env"']:
             self.assertIsNone(guard.protect({"command": command}, "Bash"), command)
 
+    def test_protect_bash_keeps_blocking_paths_outside_text(self):
+        for command in ["bash <<'EOF'\ncat .env\nEOF", "git add .env.local", "sh -lc 'source ./.env'",
+                        'echo "메모" && cat .env', "tool --body x .env"]:
+            self.assertTrue(guard.protect({"command": command}, "Bash"), command)
+
+    def test_protect_bash_ignores_text_12_14_false_positives(self):
+        # 12/08~12/14 실제로 막힌 명령 5건: 메모 heredoc, PR 본문 heredoc, find 제외 패턴, grep 패턴, 스크립트 heredoc
+        for command in ["cat > memo.md <<'EOF'\n.env 파일은 읽지 않는다\nEOF",
+                        "cat > body.md <<EOF\n## 무엇\n- .env.local 훅 완화\nEOF\ngh pr create --body-file body.md",
+                        "find data -type f ! -name '.env*' -print0 | xargs -0 sha256sum",
+                        'grep -rn "\\.env" docs',
+                        "python3 - <<'PY'\nassert '.env' in s\nPY",
+                        "tool -m .env --title .env.local"]:
+            self.assertIsNone(guard.protect({"command": command}, "Bash"), command)
+
     def test_push_blocks_force_anywhere(self):
         for command in ["git push origin feat --force", "git push -f origin feat",
                         "git push origin feat --force-with-lease", "git push origin +feat",
