@@ -21,7 +21,7 @@ export default function AccountControls({ profile }: { profile?: InvestorProfile
         {displayName}
         <span aria-hidden className="text-muted">▾</span>
       </summary>
-      <div className="glass bg-white/90 absolute right-0 top-11 z-50 flex w-48 flex-col overflow-hidden rounded-md py-1">
+      <div className="pop-in glass bg-white/90 absolute right-0 top-11 z-50 flex w-48 flex-col overflow-hidden rounded-md py-1">
         <Link href="/portfolio" className={item}>
           보유 종목
         </Link>

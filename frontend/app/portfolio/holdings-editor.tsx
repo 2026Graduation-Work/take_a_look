@@ -177,8 +177,8 @@ function AccountHoldingsEditor({
             </span>
           )}
           {status === "saved" && (
-            <span role="status" className="text-sm text-body">
-              저장했어요. <Link href="/">대시보드에서 보기</Link>
+            <span role="status" className="fade-in text-sm text-body">
+              <span aria-hidden className="mr-1 text-brand">✓</span>저장했어요. <Link href="/">대시보드에서 보기</Link>
             </span>
           )}
           <button type="button" onClick={submit} disabled={!loaded || status === "saving"} aria-busy={status === "saving" || undefined} className="btn-primary w-full sm:w-auto">
