@@ -15,5 +15,6 @@ def rank_by_date(frame, features):
 ARMS = {
     "0_baseline": {},
     "1_rank": {"transform": "rank"},
+    "2_lambdarank": {"target": "decile"},
 }
 ORDER = list(ARMS)
