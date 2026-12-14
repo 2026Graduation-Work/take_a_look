@@ -49,3 +49,13 @@ def test_runner_picks_first_unfinished_arm_and_resumes(tmp_path, monkeypatch):
 def test_config_template_needs_horizon_placeholder(tmp_path):
     with pytest.raises(SystemExit):
         next_arm.main(["--config", "x.yaml", "--out", str(tmp_path)])
+
+
+def test_lambdarank_groups_follow_sorted_dates():
+    rows = _rows().sample(frac=1, random_state=0)
+    train, y = next_arm.train_rows(rows.drop(columns="forward_return").assign(Y_Label=1, f=1.0),
+                                   rows.assign(return_date=rows.Date), "decile", "2020-01-31")
+    assert train.Date.is_monotonic_increasing and y.groupby(train.Date).max().tolist() == [9, 9]
+    params = next_arm.lgb_params({"model": {"params": {"class_weight": "balanced", "n_estimators": 5}}},
+                                 "decile", 42, 2)
+    assert params["objective"] == "lambdarank" and "num_class" not in params and "class_weight" not in params
