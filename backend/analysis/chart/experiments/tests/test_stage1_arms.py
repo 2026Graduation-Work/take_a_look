@@ -44,3 +44,12 @@ def test_rank_uses_only_the_same_day():
     assert_same_until(ranked, changed.assign(f=arms.rank_by_date(changed, ["f"])), CUTOFF, ["f"])
     day = ranked.loc[ranked.Date.eq(CUTOFF), "f"]
     assert day.between(0, 1).all() and day.max() == 1
+
+
+def test_herding_disposition_uses_only_days_before():
+    columns = ["psych_herding", "psych_disposition"]
+    frame = panel()
+    base = arms.herding_disposition(frame, {})
+    # 기준일 당일 가격까지 바꿔도 그날 값은 같아야 한다(다음 거래일 행부터 쓴다)
+    changed = arms.herding_disposition(perturb(frame, CUTOFF, ["Close", "Volume"]), {})
+    assert_same_until(base, changed, CUTOFF, columns)
