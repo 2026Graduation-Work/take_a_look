@@ -28,6 +28,7 @@ import TermLabel from "./term-tip";
 import { costBasis, parseSavedHoldings } from "@/lib/holdings-rules";
 import { loadLatestCloses, type LatestCloses } from "@/lib/latest-closes";
 import { getSupabaseClient } from "@/lib/supabase";
+import { useOverflowHint } from "@/lib/use-overflow-hint";
 import { getSavedHoldingsSnapshot, getServerHoldingsSnapshot, subscribeToSavedHoldings } from "@/lib/save-holdings";
 import PriceHistoryChart from "./price-history-chart";
 import PriceEventPanel from "./price-event-panel";
@@ -141,6 +142,7 @@ export default function StockDetailView({
   const currentMarketStatus = useMarketStatus(marketStatus);
   const bit = styleAxes ? classifyBit(styleAxes) : null;
   const selectedTab = useSyncExternalStore(subscribeToStockTab, stockTabFromLocation, () => "overview" as const);
+  const tablistRef = useOverflowHint<HTMLDivElement>();
   const tabRefs = useRef<Partial<Record<StockTab, HTMLButtonElement | null>>>({});
   const [query, setQuery] = useState("");
   const savedList = parseSavedHoldings(
@@ -185,7 +187,8 @@ export default function StockDetailView({
     : SIGNAL_META[detail.signalLight];
   const hasBand = !preview || Boolean(chart?.distribution.histogram.central_68);
   const similar = chart?.distribution.status === "available" ? chart.distribution : null;
-  const horizon = detail.returnHorizon ?? "h10";
+  // 기간을 모르는 예시 데이터는 화면 기본 기간(4주)으로 읽는다. 서비스 기간은 1주, 4주뿐이다
+  const horizon = detail.returnHorizon ?? "h20";
   const ciPercent = Math.round(detail.returnBand.ciLevel * 100);
   const priceHistory = detail.priceHistory ?? [];
   const priceDate = detail.priceDates?.at(-1) ?? detail.priceProvenance?.asOf ?? detail.asOf;
@@ -377,6 +380,7 @@ export default function StockDetailView({
         {/* 가이드는 넓은 화면에서 탭 줄 오른쪽 끝, 좁은 화면에서는 탭 위 오른쪽(탭이 넘치지 않게) */}
         <div className="flex min-w-0 flex-wrap items-end gap-x-2 border-b border-line">
         <div
+          ref={tablistRef}
           role="tablist"
           aria-label="종목 상세"
           data-reading-tablist

@@ -15,6 +15,8 @@ interface SiteHeaderProps {
 export default function SiteHeader({ query, onQueryChange, profile, marketStatus }: SiteHeaderProps) {
   return (
     <>
+      {/* 헤더와 시장 바만 고정, 팁 띠는 스크롤로 사라진다(12/14 결정) */}
+      <div className="sticky top-0 z-50">
       <BrandHeader>
         {onQueryChange ? (
             <div className="order-last flex min-w-0 basis-full items-center sm:order-none sm:flex-1 sm:basis-auto sm:justify-end">
@@ -25,6 +27,7 @@ export default function SiteHeader({ query, onQueryChange, profile, marketStatus
         <AccountControls profile={profile} />
       </BrandHeader>
       <MarketStatusBar status={marketStatus} />
+      </div>
       <TipStrip />
     </>
   );

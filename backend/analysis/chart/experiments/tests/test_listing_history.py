@@ -6,8 +6,9 @@ import pandas as pd
 import pytest
 from experiments.dataset.census_actions import _security_master
 from shared.data import providers
+from shared.data.disclosures import DisclosureError
 from shared.data.kind_market import KindMarket
-from shared.data.listing_history import prepare_listing_masters
+from shared.data.listing_history import KIND_HEADERS, _kind_listing_rows, prepare_listing_masters
 from shared.data.training_prices import KRX_FIELDS
 
 ISIN = "KR7005930003"
@@ -108,7 +109,7 @@ class _KIND:
                  "1": ["새 시장", "005930", "2024-01-04", "이전상장", "주권"]}
         values = [*facts[market], "제조업", "대한민국", "", "", ""]
         header = "".join(f"<th>{field}</th>" for field in headers)
-        rows = ""
+        rows = '<tr><td style="text-align:center;" colspan="8">결과값이 없습니다.</td></tr>'  # 실제 빈 결과
         if data["fromDate"] <= values[2] <= data["toDate"]:
             row = "".join(f"<td>{value}</td>" for value in values)
             rows = f"<tr>{row}</tr>"
@@ -190,3 +191,20 @@ def test_unverified_identity_remains_a_source_gap(tmp_path, monkeypatch, observe
     report = json.loads((root / "listing_history" / "latest_report.json").read_text())
     assert [(gap["code"], gap["market"]) for gap in report["unresolved"]] == [("005930", "KOSDAQ")]
     assert Path(source / "2024-01-02.parquet").is_file()
+
+
+@pytest.mark.parametrize(("row", "expected"), [
+    ('<td colspan="8">결과값이 없습니다.</td>', []),
+    ("<td>옛 시장</td><td>005930</td><td>2020-01-02</td><td>신규상장</td>", DisclosureError),
+])
+def test_kind_listing_rows_accept_only_the_no_result_notice_as_a_short_row(row, expected):
+    # 12/08: 상장이 없는 이틀 구간의 안내 행을 잘린 행으로 거부해 2018~2024 조각이 모두 멈췄다
+    header = "".join(f"<th>{field}</th>" for field in KIND_HEADERS)
+    body = f'<table class="bbs_tb"><tr>{header}</tr><tr>{row}</tr></table>'.encode("cp949")
+    response = type("R", (), {"body": body, "evidence": type("E", (), {"receipt": "r"})()})()
+    start = end = date(2026, 12, 7)
+    if expected is DisclosureError:
+        with pytest.raises(DisclosureError, match="Incomplete KIND listing history row"):
+            _kind_listing_rows(response, "KOSDAQ", start, end)
+    else:
+        assert _kind_listing_rows(response, "KOSDAQ", start, end) == expected

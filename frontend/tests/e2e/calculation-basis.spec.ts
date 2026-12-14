@@ -19,7 +19,7 @@ test("종목 상세는 주가, 개인화 안내, 판단 근거 탭을 이어서 
   const firstDate = graph.locator("text").filter({ hasText: /^3개월 전$/ });
   const scrollRegion = price.getByRole("region", { name: "주가 차트 좌우 탐색" });
   const scrollHint = price.getByText("차트를 좌우로 밀면 지난 주가와 기준 가격을 볼 수 있어요.");
-  const checkpoint = page.getByRole("region", { name: "나에게 해당하는 확인 사항" });
+  const checkpoint = page.getByRole("region", { name: "확인해 주세요" });
   await expect(graph).toBeVisible();
   await checkpoint.getByRole("button", { name: /표시한 이유 보기/ }).first().click();
   await expect(page.getByRole("region", { name: "표시한 이유" })).toContainText("설문에서 보유 기간이 짧은 쪽으로 답해 표시했어요.");

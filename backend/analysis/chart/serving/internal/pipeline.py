@@ -316,12 +316,22 @@ def run(args):
         raise ValueError("Daily inference requires a pack matching the corrected feature builder")
     # Automatic runs have no archived universe on weekends or exchange holidays.
     # Explicit historical requests must still satisfy the archive requirements.
-    if not args.as_of and pd.Timestamp(as_of) not in scheduled_sessions(pd.Timestamp("2016-01-01"), pd.Timestamp(as_of)):
-        print(json.dumps({"event": "holiday", "as_of": as_of, "pack_id": pack["pack_id"]}))
-        return
+    sessions = scheduled_sessions(pd.Timestamp("2016-01-01"), pd.Timestamp(as_of))
+    backup = not args.as_of and getattr(args, "backup", False)
+    if not args.as_of and pd.Timestamp(as_of) not in sessions:
+        if not backup:
+            print(json.dumps({"event": "holiday", "as_of": as_of, "pack_id": pack["pack_id"]}))
+            return
+        # 12/11: a delayed backup run started on Saturday evening and took Saturday as its day.
+        as_of = sessions[-1].date().isoformat()
     store = SupabaseStore()
-    # Live collection for the latest confirmed day even when a delayed schedule starts after midnight KST
-    replay = getattr(args, "replay", False) or (as_of != official_day(None) and not historical_test)
+    if backup:
+        published = store.last_published_as_of()
+        if published is not None and published >= as_of:
+            print(json.dumps({"event": "already_published", "as_of": as_of, "pack_id": pack["pack_id"]}))
+            return
+    # Automatic runs collect live, even when a delayed schedule starts after midnight KST
+    replay = getattr(args, "replay", False) or (bool(args.as_of) and as_of != official_day(None) and not historical_test)
     collected = collect(as_of, store, pack=pack, golden_sha256=golden_sha256, replay=replay, code=args.code if historical_test else None,
                         historical_test=historical_test)
     if collected is None:

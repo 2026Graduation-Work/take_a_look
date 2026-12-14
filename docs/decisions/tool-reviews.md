@@ -241,3 +241,34 @@
 - `enable`은 원본 파일에 블록을 넣어 바꾸고, 결과물은 `<repo>/rust/` 아래에 생긴다. 이 레포의 블록 구조(`experiments/native`)와 맞지 않는다.
 
 판정은 그대로 기각(레포에 넣지 않음)이다. 위의 held-out 대조 아이디어만 다음 Rust 작업 때 검토한다.
+
+## 12/08 스크랩(아침 브리핑 12/06, ".env를 AI가 다 본다")
+
+JHarvis에서 같은 스크랩을 먼저 판정했다(`0511907`, `a956f70`). 원본은 그 기록과 GeekNews 요약으로 확인했고, 도구는 설치하거나 실행하지 않았다.
+
+| 항목 | 판정 | 이유 |
+| --- | --- | --- |
+| [Orca](https://github.com/stablyai/orca)(MIT) | 기존 판정 유지(기각) | 병렬 에이전트와 Slack, Linear 상시 연결. 위 표의 판정과 같다 |
+| [thrift-mode](https://github.com/jota-kit/thrift-mode)(MIT, 12-05 생성) | 기각, 생각만 | 하위 에이전트 호출을 싼 모델로 보내는 플러그인인데, 이 레포는 하위 에이전트를 기본으로 쓰지 않아 아낄 호출이 거의 없다. 매 대화 시스템 프롬프트에 규칙이 붙는다. 꼭 띄울 때 단순 조회는 `model: haiku`를 직접 지정하는 생각만 가져온다 |
+| [Strata](https://github.com/Niko1221/Strata)(MIT) | 기각 | 큰 모델 파일을 내려받아 로컬에서 돌리는 엔진. 12GiB 그래픽카드와 모델 관리가 필요하다(무료, 무관리 기준 밖) |
+| Anthropic, OpenAI 암호 취약점 공동 성명 | 확인만 | 알고리즘 이름과 개발자 조치가 공개되지 않았다. 대상이 공개되면 `pnpm audit --prod`, `pip-audit`부터 |
+| Chrome ECDSA P-256 CA 신뢰 중단(2027-03-15부터) | 확인만 | 인증서는 Vercel, Supabase가 발급하고 교체한다. 2027년 3월 전에 운영 주소를 Chrome으로 한 번 열어 경고가 없는지 본다 |
+| ".env를 AI가 다 본다"(설정 두 줄) | **훅 보강**(#615) | Read deny와 `guard.py protect`는 있었지만 `cat .env` 같은 Bash 명령은 못 막았다. JHarvis `a956f70`의 `protect_bash`를 가져왔다. `.env.example`, `git`, `gh`는 허용. 변수로 돌려 쓰는 명령은 못 잡는다 |
+| 인피시컬 에이전트 볼트 | 기각 | 가짜 키를 진짜로 바꿔 주는 중간 서버. 월 요청 한도 뒤 유료이고 키 전체를 외부에 맡긴다. 이 레포의 운영 키는 GitHub Actions, Vercel 비밀 값에 있고 로컬 `.env`는 훅으로 막는다 |
+
+## JHarvis 다시 확인 (2026-12-08)
+
+`5ced89c` → `a956f70`, 커밋 3개. 판정 기록 2개(12-06 Claude Code 팁 13가지, 12-08 위 스크랩)와 훅 보강 1개. 훅 보강만 가져왔다(#615). 12-06 팁 기록은 이 레포에 따로 들어온 스크랩이 아니라 옮기지 않았다.
+
+## 12/10 스크랩(Mods 소개 글, 아침 브리핑 12/08)
+
+JHarvis에서 같은 스크랩을 먼저 판정했다(`d2c683b`). Mods와 Code Mode는 Claude Code 공식 문서(mods 개요, code-mode, cross-session messaging, 변경 기록)로 확인했다. 아무것도 설치하거나 켜지 않았다.
+
+| 항목 | 판정 | 이유 |
+| --- | --- | --- |
+| Claude Code Mods(v2.1.287부터, 공식) | 개인 선택, 레포에 넣지 않음 | Claude Code 안에서 도는 JS 플러그인으로 패널, 띠, `/명령`, 도구 호출 가로채기를 만든다. 화면 꾸미기는 개인 설정이다. 레포 공용 규칙(비밀키 차단 등)은 지금처럼 `.claude/hooks`의 훅으로 둔다. 남이 만든 모드는 같은 권한으로 돌아서 코드를 읽은 뒤에만 설치한다 |
+| 같은 글 1(세션끼리 대화) | 아이디어만 | 모드가 아니라 내장 기능(`ListAgents`, `SendMessage`)이다. 한 세션이 PR을 하나씩 내는 지금 방식에는 필요 없다 |
+| 같은 글 3(쉬운 일은 싼 모델) | 기존 판정 유지(12/08 thrift-mode) | 자동으로 나눠 주는 내장 기능은 없다. 하위 에이전트를 꼭 띄울 때만 `model: haiku`를 지정한다 |
+| Claude Code Code Mode(공식, 실험 기능) | 개인 선택(실험) | 도구 여러 번 호출을 JS 한 조각으로 묶어 결과만 받는다. 사용자 설정이나 셸의 `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`로만 켜지고 프로젝트 설정으로는 못 켜서 레포 설정에 넣을 수 없다. 코드에서 부른 도구도 원래 이름으로 보인다고 문서에 있지만, 이 레포의 `protect`, `protect_bash` 훅이 그대로 걸리는지는 확인하지 않았다. 켜 보면 비밀키 파일 읽기가 막히는지부터 본다. "51만 → 11만 토큰"은 공식 문서에 없다 |
+| ChatGPT Dots | 기각 | Plus 유료 구독이 필요하다 |
+| [Magnitude](https://github.com/magnitudedev/magnitude)(Apache-2.0) | 기각 | 큰 모델 파일을 받아 로컬에서 돌리는 추론 서버. 12/08 Strata와 같은 이유 |

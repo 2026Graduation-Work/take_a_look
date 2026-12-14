@@ -1,7 +1,8 @@
 """Claude Code 훅. CLAUDE.md, AGENTS.md는 '부탁'이라 어길 수 있어, 되돌리기 힘든 규칙 두 개만 훅으로 막는다.
 종료 코드 2만 도구 실행을 막는다(1은 알림만). 막은 이유는 stderr로 Claude에게 간다.
 
-- protect: .env 류(비밀키) 읽기, 수정 금지. 템플릿 .env.example은 허용(권한 deny glob으로는 이 예외를 못 만든다, #10)
+- protect: .env 류(비밀키) 읽기, 수정 금지. 템플릿 .env.example은 허용(권한 deny glob으로는 이 예외를 못 만든다, #10).
+  Bash 명령 안에 .env 파일 이름이 있어도 막는다(cat .env, source .env, < .env, bash -c "...")
 - push: 강제 push(--force, -f, --force-with-lease, +refspec)와 원격 삭제 push(--delete, -d, :브랜치) 금지. bash -c, eval로 감싼 실행 자리도 본다. 커밋 메시지, echo 안 글자는 보지 않는다. main은 Ruleset이 막지만 다른 브랜치는 뚫려 있다
 - commit: git commit 전에 바뀐 영역의 빠른 검사만 돌린다. 느린 검사(전체 테스트, build)는 CI 필수 체크에 맡긴다
 
@@ -25,13 +26,30 @@ CHECKS = [
 ]
 
 
+ENV_NAME = re.compile(r"(?<![\w.])\.env(?:\.[\w-]+)*(?![\w.-])")
+
+
 def protect(tool_input: dict, tool_name: str = "") -> str | None:
+    if "command" in tool_input:
+        return protect_bash(tool_input["command"])
     name = Path(tool_input.get("file_path", "")).name
     if not re.fullmatch(r"\.env(\..+)?", name) or name == ".env.example":
         return None
     if tool_name == "Read":
         return f"{name}는 비밀키 파일이라 Claude가 읽지 않아요. 필요한 변수 이름은 .env.example에 적어 주세요."
     return f"{name}는 비밀키 파일이라 Claude가 고치지 않아요. 바꿀 값은 사람이 직접 넣어 주세요."
+
+
+def protect_bash(text: str) -> str | None:
+    for words in commands(text):
+        # shortcut: git, gh는 건너뛴다(커밋 메시지, PR 본문의 ".env" 글자). 변수로 이름을 돌려 쓰면 못 잡는다
+        if Path(words[0]).name in {"git", "gh"}:
+            continue
+        for word in words:
+            if any(m != ".env.example" for m in ENV_NAME.findall(word)):
+                return ("Bash 명령에 .env 비밀키 파일이 들어 있어 막아 둡니다. 값을 AI가 보면 안 돼요. "
+                        "필요한 변수 이름은 .env.example에, 값은 사람이 직접 넣어 주세요.")
+    return None
 
 
 FORCE = re.compile(r"--force(-with-lease(=.*)?)?|-[a-zA-Z]*f[a-zA-Z]*|\+.+")

@@ -119,6 +119,17 @@ H5에서 실패하면 위 루프는 H20으로 넘어가지 않는다. 원인을 
 
 보유 중인 포지션이 가격 기준을 비교할 수 없는 구간을 넘으면 백테스트가 실패할 수 있다. 실행 root의 `backtest_status.json`과 `years/2025/execution_error.json`의 종목·날짜·사유를 확인한다. 이 실패를 전체 실행 성공으로 처리하거나 해당 종목을 임의로 제외하지 않는다.
 
+### 5-1. 1단계 arm 비교(next_arm)
+
+[모델 개선 계획](../../../../docs/research/model-improvement-plan.md) 6절의 1단계(기준선과 arm, 시드 42)를 한 arm씩 돌린다. 같은 명령을 다시 실행하면 끝나지 않은 arm 하나만 돌리고, fold마다 예측을 저장하므로 끊겨도 이어 간다.
+
+```bash
+python -m experiments.stage1.next_arm --config 'experiments/configs/stage1_2016_2025_h{H}.yaml' --out workspace/experiments/stage1/seed42
+python -m experiments.stage1.next_arm --config 'experiments/configs/stage1_2016_2025_h{H}.yaml' --out workspace/experiments/stage1/seed42 --status
+```
+
+arm 폴더의 `metrics.json`에 계획서 1~4절 지표(순위 품질, 보정 뒤 Brier와 ECE, 범위 적중률, 등급별 상승 비율, 비용 반영 상위 10% 초과수익, 절대 기준)가 남고, 기준선 결과가 있으면 기준선 대비 IC 차이 검정(월 블록 부트스트랩 2,000회)도 함께 남는다. 판정은 계획서 기준으로 사람이 한다.
+
 ## 6. 결과와 보관 확인
 
 | 위치 | 확인할 산출물 |

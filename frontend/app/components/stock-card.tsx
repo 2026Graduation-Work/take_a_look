@@ -10,9 +10,9 @@ import type { RecommendedStock } from "@/lib/types";
 
 export function oneLineReason(stock: RecommendedStock): string {
   if (stock.reason) return stock.reason;
-  const { h5, h10, h20 } = stock.horizonAgreement;
-  return h5 === h10 && h10 === h20
-    ? `1주, 2주, 4주 뒤 모두 ${DIRECTION_WORD[h5]}으로 봤어요`
+  const { h5, h20 } = stock.horizonAgreement;
+  return h5 === h20
+    ? `1주, 4주 뒤 모두 ${DIRECTION_WORD[h5]}으로 봤어요`
     : `1주 뒤 ${DIRECTION_WORD[h5]}, 4주 뒤 ${DIRECTION_WORD[h20]}`;
 }
 

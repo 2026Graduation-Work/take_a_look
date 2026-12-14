@@ -79,3 +79,28 @@ def test_stage_failure_is_reported_and_preserves_exception(capsys):
     output = capsys.readouterr().out
     assert 'stage_failed' in output and 'ValueError' in output and '005930' in output
     assert 'bad input' not in output
+
+
+@pytest.mark.parametrize('failures,succeeds', [(2, True), (3, False)])
+def test_krx_read_timeout_retries_three_times(monkeypatch, failures, succeeds):
+    calls, sleeps = [], []
+
+    def request(self, method, url, **kwargs):
+        calls.append(url)
+        if len(calls) <= failures:
+            raise requests.exceptions.ReadTimeout('read timed out')
+        response = requests.Response()
+        response.status_code = 200
+        response._content = b'{}'
+        return response
+
+    monkeypatch.setattr(requests.Session, 'request', request)
+    monkeypatch.setattr(krx.time, 'sleep', sleeps.append)
+    krx.install_request_timeout()
+    session = requests.Session()
+    if succeeds:
+        assert session.get('https://data.krx.co.kr/contents/MDC/COMS/client/view/login.jsp', timeout=15).json() == {}
+    else:
+        with pytest.raises(requests.exceptions.ReadTimeout):
+            session.get('https://data.krx.co.kr/contents/MDC/COMS/client/view/login.jsp', timeout=15)
+    assert len(calls) == min(failures + 1, 3) and sleeps == [10, 20][:len(calls) - 1]

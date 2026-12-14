@@ -5,7 +5,8 @@ import DisclaimerFooter from "./disclaimer-footer";
 import LabelRows from "./label-rows";
 import MarketDetail from "./market-detail";
 import Segmented from "./segmented";
-import SiteHeader from "./site-header";
+import AccountControls from "./account-controls";
+import BrandHeader from "./brand-header";
 import {
   METRICS,
   AUC_ABILITY,
@@ -23,14 +24,13 @@ import {
 const RANK_IC_DELTA = "4주 +0.0003, 1주 -0.0006";
 const RANK_IC_DEFINITION = "같은 날 종목들을 모델 점수 순서와 실제 수익률 순서로 줄 세웠을 때 얼마나 비슷한지예요. 두 기간 모두 차이가 우연히 생길 수 있는 범위 안이라(월 단위 부트스트랩 t 0.93, -1.96, 채택 기준 t 2 이상) 개선으로 보지 않았어요.";
 import type { ComparisonDeltaRow, ComparisonProfile, ComparisonResults, ComparisonSample } from "@/lib/performance-types";
-import type { InvestorProfileSummary, MarketStatus } from "@/lib/types";
+import type { InvestorProfileSummary } from "@/lib/types";
 
 interface PerformanceDashboardProps {
   data: ComparisonResults;
   isSample: boolean;
   conclusion: string;
   profile: InvestorProfileSummary;
-  marketStatus: MarketStatus;
 }
 
 const plain = (text: string) => text.replaceAll(" \u00b7 ", ", ").replaceAll("\u00b7", ", ");
@@ -78,7 +78,6 @@ export default function PerformanceDashboard({
   isSample,
   conclusion,
   profile,
-  marketStatus,
 }: PerformanceDashboardProps) {
   const [runProfile, setRunProfile] = useState<ComparisonProfile>("stable");
   const [sample, setSample] = useState<ComparisonSample>("all");
@@ -97,7 +96,10 @@ export default function PerformanceDashboard({
 
   return (
     <div className="min-h-screen w-full">
-      <SiteHeader profile={profile} marketStatus={marketStatus} />
+      {/* 과거 연구 결과라 오늘 시세(시장 바)와 팁 띠는 두지 않는다. 이용 안내, 처리방침과 같은 읽는 화면 */}
+      <BrandHeader>
+        <AccountControls profile={profile} />
+      </BrandHeader>
 
       <main className="page pb-12 pt-6">
       <div className="page-narrow flex flex-col gap-12">
@@ -180,7 +182,8 @@ export default function PerformanceDashboard({
           </div>
 
           <div className="surface overflow-x-auto">
-            <table className="w-full min-w-[340px] border-collapse text-sm tabular-nums">
+            {/* 좁은 화면은 행마다 카드처럼 쌓는다(.stack-table). display가 바뀌어도 표로 읽히게 역할을 적는다 */}
+            <table role="table" className="stack-table w-full border-collapse text-sm tabular-nums sm:min-w-[340px]">
               <thead>
                 <tr className="text-xs text-muted">
                   <th className="px-4 py-3 text-left font-medium">지표</th>
@@ -205,22 +208,22 @@ export default function PerformanceDashboard({
                     const value = delta?.[metric.deltaKey] ?? null;
                     const outcome = deltaOutcome(value, metric);
                     return (
-                      <tr key={key}>
-                        <th className="px-4 py-3 text-left font-medium text-ink">
+                      <tr key={key} role="row">
+                        <th role="rowheader" className="px-4 py-3 text-left font-medium text-ink">
                           {metric.label}
                           <span className="block text-2xs font-normal text-muted">
                             {metric.direction === "higher" ? "↑ 높을수록 좋음" : metric.direction === "lower" ? "↓ 낮을수록 좋음" : "참고"}
                           </span>
                         </th>
-                        <td className="px-3 py-3 text-right text-body">
+                        <td role="cell" data-label="A" className="whitespace-nowrap py-3 pl-4 pr-1 text-left text-body sm:px-3 sm:text-right">
                           {a ? formatMetricValue(a[key], metric) : "-"}
                           {key === "auc" && a && <span className="block text-2xs text-muted">{aucPairs(a.auc)}</span>}
                         </td>
-                        <td className="px-3 py-3 text-right font-medium text-ink">
+                        <td role="cell" data-label="B" className="whitespace-nowrap py-3 pl-4 pr-1 text-left font-medium text-ink sm:px-3 sm:text-right">
                           {b ? formatMetricValue(b[key], metric) : "-"}
                           {key === "auc" && b && <span className="block text-2xs font-normal text-muted">{aucPairs(b.auc)}</span>}
                         </td>
-                        <td className={`px-4 py-3 text-right ${outcome === "improved" ? "font-semibold text-ink" : "text-muted"}`}>
+                        <td role="cell" data-label="B − A" className={`whitespace-nowrap py-3 pl-4 pr-1 text-left sm:px-4 sm:text-right ${outcome === "improved" ? "font-semibold text-ink" : "text-muted"}`}>
                           {formatDeltaValue(value, metric)}
                           {OUTCOME_WORD[outcome] && <span className="block text-2xs font-normal">{OUTCOME_WORD[outcome]}</span>}
                         </td>
@@ -231,7 +234,6 @@ export default function PerformanceDashboard({
               ))}
             </table>
           </div>
-          <p className="m-0 px-1 text-xs text-muted sm:hidden">표를 좌우로 밀면 B−A 차이를 볼 수 있어요.</p>
           {b && (
             <p className="m-0 px-1 text-xs text-muted tabular-nums">
               {SAMPLE_LABEL[sample]}: 관측치 {b.sample_rows.toLocaleString("ko-KR")}건, 거래일 {b.sample_dates.toLocaleString("ko-KR")}일, 실제 상승 비율{" "}

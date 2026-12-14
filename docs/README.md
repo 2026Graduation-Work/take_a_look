@@ -29,6 +29,9 @@
 | [security/2026-10-audit.md](security/2026-10-audit.md) | 권한 기준선 감사 |
 | [ops/free-tier-budget.md](ops/free-tier-budget.md) | 무료 한도 예산표와 주간 감시 기준(2027-02-01까지) |
 | [ops/backups.md](ops/backups.md) | 백업 위치와 규칙 |
+| [perf/2026-12-baseline.md](perf/2026-12-baseline.md) | 성능과 사용량 기준선(2026-12): 네트워크, Supabase 쿼리와 RLS, Vercel 사용량 출처, 서빙 단계 시간, 디스크 |
+| [design/mobile-audit-1206.md](design/mobile-audit-1206.md) | 모바일, 태블릿 화면 점검: 터치 수, 첫 화면 점유, 누름 영역, 다크패턴 점검표 |
+| [design/motion-candidates.md](design/motion-candidates.md) | 모션 후보 8개(위치, 효과, 길이, 동작 줄이기)와 참고 자료. 구현 전 조사 |
 | [stock-master-rules.md](stock-master-rules.md) | 종목 마스터 위험 등급, 표시 규칙, 임계값 |
 | [disclosure-kinds.md](disclosure-kinds.md) | DART 공시 제목 유형표 |
 
@@ -60,6 +63,7 @@
 | [research/psych-candidates/stage2-plan.md](research/psych-candidates/stage2-plan.md) | 심리 후보 2단계 실험 사전 등록(목록, 설정, 판정 기준) |
 | [research/flow-161-vs-170-2019-2026/README.md](research/flow-161-vs-170-2019-2026/README.md) | 기본 모델과 수급 모델 비교 |
 | [research/model-improvement-plan.md](research/model-improvement-plan.md) | 모델 개선 실험의 목표와 채택 기준(순위, 신뢰도, 쓸모), 기준선 값 |
+| [research/research-frame.md](research/research-frame.md) | 연구 프레임: 예측의 한계, 예측하는 것과 하지 않는 것, 심리 두 층, 차별점 |
 | [research/e0-baseline/README.md](research/e0-baseline/README.md) | 코딥 E0 기준선 재현, 수익률 기준 순위 지표, 피처 A와 B 비교 검정 |
 | [research/horizon-selection.md](research/horizon-selection.md) | 1주, 4주를 남기고 H10을 뺀 근거 |
 | [research/2026-06-selection-report.md](research/2026-06-selection-report.md) | H5, H10, H20 라벨 배수 후보 비교와 최종 후보 선정(2026-06-29) |

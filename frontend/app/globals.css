@@ -99,7 +99,7 @@
   --default-transition-duration: 180ms;
   --default-transition-timing-function: var(--ease-out);
 
-  --font-sans: var(--font-pretendard), Pretendard, -apple-system, "Malgun Gothic", sans-serif;
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, "Malgun Gothic", sans-serif;
 }
 
 /* 유리 면이 비칠 바탕: 브랜드 초록과 옅은 파랑 빛 두 점(11/28 사용자 요청, 글래스모피즘 적극 적용).
@@ -190,8 +190,9 @@ summary::-webkit-details-marker {
   }
   @media (min-width: 40rem) { .page { padding-inline: 1.5rem; } }
   @media (min-width: 64rem) { .page { padding-inline: 2rem; } }
-  .page-narrow :where(p, dd),
-  .page-wide :where(p, dd) { max-width: 46rem; }
+  /* 줄 제한은 글 목록에만. 카드와 표 행(list-none 목록의 li)은 컨테이너 폭을 그대로 쓴다(12/14: 팁 카드, 보유 행이 머리글과 어긋남) */
+  .page-narrow :where(p, dd, :not(.list-none) > li),
+  .page-wide :where(p, dd, :not(.list-none) > li) { max-width: 60rem; }
   /* 버튼 3종: 기본(초록, 화면에 하나) · 보조(회색 면) · 글자 */
   .btn-primary,
   .btn-secondary {
@@ -239,7 +240,9 @@ summary::-webkit-details-marker {
   .btn-text {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     min-height: 2.75rem;
+    min-width: 2.75rem;
     font-size: var(--text-sm);
     font-weight: 500;
     color: var(--color-brand);
@@ -250,7 +253,11 @@ summary::-webkit-details-marker {
   }
   /* 목록에서 삭제. 빨강은 실패 메시지 전용이라 회색으로 둔다(DESIGN.md 1). */
   .btn-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-height: 2.75rem;
+    min-width: 2.75rem;
     font-size: var(--text-xs);
     font-weight: 500;
     color: var(--color-muted);
@@ -272,6 +279,18 @@ summary::-webkit-details-marker {
       var(--shadow-lift);
   }
   /* 헤더처럼 화면 끝에 붙은 막대는 그림자·둥근 윤곽 없이 아래 선만 둔다 */
+  /* 가로로 넘치는 탭 줄: 오른쪽 끝을 흐리게 해 더 있다는 단서(lib/use-overflow-hint) */
+  [data-more] {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  }
+  /* 좁은 화면(640px 미만)의 비교 표는 행마다 카드처럼 쌓는다. 칸 이름은 td의 data-label */
+  @media (max-width: 39.99rem) {
+    .stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .stack-table tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .stack-table tbody tr > th { grid-column: 1 / -1; padding-bottom: 0; }
+    .stack-table tbody td::before { content: attr(data-label); display: block; font-size: var(--text-2xs); color: var(--color-muted); font-weight: 400; }
+  }
   .glass-bar {
     background: rgb(255 255 255 / 0.72);
     -webkit-backdrop-filter: blur(20px) saturate(180%);
@@ -319,7 +338,7 @@ summary::-webkit-details-marker {
     background: var(--color-track);
   }
   .segmented > [role="tab"] {
-    min-height: 2rem;
+    min-height: 2.25rem;
     padding: 0 0.875rem;
     border-radius: calc(var(--radius-sm) - 2px);
     font-size: var(--text-xs);

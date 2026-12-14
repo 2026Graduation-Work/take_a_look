@@ -128,7 +128,7 @@ export function Checkpoints({
         data-bit-type={bit ? (bit.lowConfidence ? "low_confidence" : bit.type) : undefined}
         className="text-xl font-semibold"
       >
-        나에게 해당하는 확인 사항
+        확인해 주세요
       </h2>
       {!bit && <Unavailable>성향을 진단하면 나에게 맞춘 확인 사항을 볼 수 있어요.</Unavailable>}
       {bit?.lowConfidence && <Unavailable>설문 응답이 서로 엇갈려 참고로만 봐 주세요.</Unavailable>}

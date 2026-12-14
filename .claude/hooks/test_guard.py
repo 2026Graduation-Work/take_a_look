@@ -21,6 +21,15 @@ class Guard(unittest.TestCase):
         for path in ["/x/.env.example", "/x/envnote.txt"]:
             self.assertIsNone(guard.protect({"file_path": path}, "Read"), path)
 
+    def test_protect_bash(self):
+        for command in ["cat .env", "grep KEY ./app/.env.local", "source .env && npm start", "node x.js < .env",
+                        "docker run --env-file=.env img", "ls; cat .env.production", 'bash -c "cat .env"',
+                        "cp .env.example .env"]:
+            self.assertTrue(guard.protect({"command": command}, "Bash"), command)
+        for command in ["cat .env.example", "ls -a", "cat .envrc", "python3 env.py", "echo $HOME/.environment",
+                        'git commit -m "fix .env 읽기 차단"', 'gh pr create --body ".env"']:
+            self.assertIsNone(guard.protect({"command": command}, "Bash"), command)
+
     def test_push_blocks_force_anywhere(self):
         for command in ["git push origin feat --force", "git push -f origin feat",
                         "git push origin feat --force-with-lease", "git push origin +feat",

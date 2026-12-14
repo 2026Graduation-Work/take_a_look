@@ -66,7 +66,7 @@ export default function PrivacyPage() {
               계정을 삭제할 때까지 보관하고, 삭제하면 위 정보를 데이터베이스에서 바로 모두 지워요. 지운 정보는 되돌릴 수 없고, 사용자 정보는 따로 백업하지 않아요.
             </p>
             <p className="m-0 text-sm text-body">
-              삭제하는 곳: 로그인 뒤 이름 메뉴 › 계정 설정 › <Link href="/profile#account" className="text-brand underline">계정 삭제</Link>. 정보를 보거나 고치는 것은 각 화면(내 투자 성향, 보유 종목, 종목 화면)에서 바로 할 수 있어요.
+              삭제하는 곳: 로그인 뒤 이름 메뉴 › 계정 설정 › <Link href="/profile#account" className="text-brand hover:underline">계정 삭제</Link>. 정보를 보거나 고치는 것은 각 화면(내 투자 성향, 보유 종목, 종목 화면)에서 바로 할 수 있어요.
             </p>
           </Section>
 
@@ -113,7 +113,7 @@ export default function PrivacyPage() {
 
           <Section id="contact" title="문의">
             <p className="m-0 text-sm text-body">
-              개인정보 보호 책임자: {SERVICE_NAME} 팀장, <a href={`mailto:${CONTACT}`} className="text-brand underline">{CONTACT}</a>
+              개인정보 보호 책임자: {SERVICE_NAME} 팀장, <a href={`mailto:${CONTACT}`} className="text-brand hover:underline">{CONTACT}</a>
             </p>
             <p className="m-0 text-sm text-body">열람, 정정, 삭제, 처리 정지를 요청하면 지체 없이 처리하고 결과를 알려 드려요.</p>
             <p className="m-0 text-sm text-body">처리방침을 바꾸면 시행일을 고치고 이 화면에 알려요.</p>
