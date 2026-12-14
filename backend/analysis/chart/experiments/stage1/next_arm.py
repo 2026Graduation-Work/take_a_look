@@ -41,7 +41,7 @@ from experiments.experiment_utils import (
     resolve_tickers,
 )
 from experiments.export_oos import outcomes
-from experiments.stage1.arms import ARMS, ORDER
+from experiments.stage1.arms import ARMS, ORDER, rank_by_date
 from experiments.train import _training_windows
 from experiments.train_src.loaders import load_parquet_data
 from shared.io import atomic_json, atomic_parquet
@@ -131,7 +131,7 @@ def fit_predict(config, arm, train, y, test, features, seed, threads):
     return out
 
 
-def run_fold(config, arm, split, fold, panel, returns, context, seed, threads):
+def run_fold(config, arm, split, fold, extra, returns, seed, threads):
     loader = partial(load_parquet_data, feature_columns=config["feature_columns"], sample_only=True)
     processed_dir = find_processed_dir(config, __file__)
     tickers, intervals = resolve_tickers(config, __file__), load_universe_intervals(config)
@@ -146,13 +146,12 @@ def run_fold(config, arm, split, fold, panel, returns, context, seed, threads):
     for frame in (train, test):
         frame["Code"] = frame.Code.astype(str)
     features = list(config["feature_columns"])
-    if "extra" in arm:
-        extra = arm["extra"](panel, context)
+    if extra is not None:
         added = [c for c in extra if c not in ("Date", "Code")]
         train, test = (frame.merge(extra, on=["Date", "Code"], how="left") for frame in (train, test))
         features += added
     if arm.get("transform") == "rank":
-        train[features], test[features] = (frame.groupby("Date")[features].rank(pct=True) for frame in (train, test))
+        train[features], test[features] = (rank_by_date(frame, features) for frame in (train, test))
     rows, y = train_rows(train, returns, arm.get("target", "class"), observation_end)
     del train
     gc.collect()
@@ -255,13 +254,14 @@ def run_arm(name, args):
         processed_dir = find_processed_dir(config, __file__)
         panel, returns = read_panel(processed_dir, config["labels"], load_universe_intervals(config))
         context = {"dataset_root": Path(config["dataset"]["root"]), "freesis": args.freesis}
+        extra = arm["extra"](panel, context) if "extra" in arm else None
         parts = []
         for fold, split in enumerate(resolve_splits(config)):
             path = arm_dir / f"h{horizon}_fold{fold}.parquet"
             if not path.is_file():
                 print(json.dumps({"arm": name, "horizon": horizon, "fold": fold, "test_start": split["test_start"]}),
                       flush=True)
-                atomic_parquet(path, run_fold(config, arm, split, fold, panel, returns, context,
+                atomic_parquet(path, run_fold(config, arm, split, fold, extra, returns,
                                               args.seed, args.threads))
                 gc.collect()
             parts.append(pd.read_parquet(path))
