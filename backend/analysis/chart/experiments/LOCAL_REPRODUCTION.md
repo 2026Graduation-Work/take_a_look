@@ -13,6 +13,8 @@ python -m pip install -r experiments/requirements.txt
 python -m pip freeze > workspace/experiments/runtime-freeze.txt
 ```
 
+1단계 실험(2026-12-15)을 같은 패키지 판으로 재현하려면 `experiments/requirements.txt` 대신 실제로 쓴 고정 목록 [requirements-experiments.txt](requirements-experiments.txt)를 설치한다. 그때 쓴 2016~2025 데이터셋(`qlib_kospi_2016_2025`, `SHA256SUMS` 포함)과 FreeSIS 원본(`P1_kofia`)은 중현 gmail Drive `Take a Look Data Storage/`에 있다([백업 절차](../../../../docs/ops/backups.md)).
+
 `KRX_ID`와 `KRX_PW`를 환경변수 또는 차트 디렉터리의 로컬 `.env`에 설정한다. KIND 공개 조회에는 별도 키가 필요하지 않다. 자동 수집 경로는 DART 키를 필수로 요구하지 않는다.
 
 같은 KRX 계정의 다른 수집이나 서빙과 시간을 겹치지 않게 한다. 중복 로그인은 기존 세션을 끊을 수 있다. 요청 간격과 예산은 [무료 운영 규칙](../../../../docs/ops/free-tier-budget.md)을 따른다.
