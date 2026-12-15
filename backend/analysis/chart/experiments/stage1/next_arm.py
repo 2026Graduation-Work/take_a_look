@@ -249,7 +249,7 @@ def run_arm(name, args):
     arm, arm_dir = ARMS[name], args.out / name
     arm_dir.mkdir(parents=True, exist_ok=True)
     metrics = {"arm": name, "seed": args.seed, "threads": args.threads, "config": args.config, "horizons": {}}
-    for horizon in HORIZONS:
+    for horizon in args.horizons:
         config = load_config(args.config, horizon)
         processed_dir = find_processed_dir(config, __file__)
         panel, returns = read_panel(processed_dir, config["labels"], load_universe_intervals(config))
@@ -284,6 +284,8 @@ def main(argv=None):
     parser.add_argument("--threads", type=int, default=16, help="계획서 공통 조건: 모든 실행에서 16")
     parser.add_argument("--freesis", type=Path, help="FreeSIS 원본 JSON 폴더(⑥ 신용융자)")
     parser.add_argument("--arm", choices=ORDER, help="이 arm만 돌린다(기본: 끝나지 않은 첫 arm)")
+    parser.add_argument("--horizons", type=int, nargs="+", choices=HORIZONS, default=list(HORIZONS),
+                        help="돌릴 기간(기본 5 20). 12/15 축소 실행은 20만(계획서 변경 기록)")
     parser.add_argument("--status", action="store_true")
     args = parser.parse_args(argv)
     if "{H}" not in args.config:
