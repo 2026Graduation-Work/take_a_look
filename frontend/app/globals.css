@@ -422,6 +422,10 @@ summary::-webkit-details-marker {
     transform: rotate(45deg) translateY(-2px);
     transition: transform var(--dur-base) var(--ease-out);
   }
+  /* 계산 근거: 화살표를 글자 바로 옆에 둔다(카드 모양 줄은 위 규칙대로 오른쪽) */
+  .disclosure.basis > summary::after {
+    margin-left: 0;
+  }
   .disclosure[open] > summary::after {
     transform: rotate(-135deg) translateY(-2px);
   }

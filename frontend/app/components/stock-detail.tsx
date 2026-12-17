@@ -4,15 +4,19 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Ke
 import Link from "next/link";
 import DisclaimerFooter from "./disclaimer-footer";
 import {
+  CalcBasis,
   Checkpoints,
+  contributionBasis,
   ContributionPanel,
   contributionTargetWord,
   DisclosureList,
+  financialBasis,
   FinancialPanel,
   FINANCIAL_GROUPS,
   NewsSentimentPanel,
   PricePsychology,
   SourceList,
+  supplyBasis,
   SupplyPanel,
 } from "./insight-cards";
 import StockMarks from "./stock-marks";
@@ -31,18 +35,20 @@ import { getSupabaseClient } from "@/lib/supabase";
 import { useOverflowHint } from "@/lib/use-overflow-hint";
 import { getSavedHoldingsSnapshot, getServerHoldingsSnapshot, subscribeToSavedHoldings } from "@/lib/save-holdings";
 import PriceHistoryChart from "./price-history-chart";
-import PriceEventPanel from "./price-event-panel";
+import PriceEventPanel, { priceEventBasis } from "./price-event-panel";
 import { priceMoveMessages } from "@/lib/price-event-messages";
 import { usePriceEvents } from "@/lib/use-price-events";
 import ReturnHistogram from "./return-histogram";
 import SiteHeader from "./site-header";
 import { useMarketStatus } from "./market-status-bar";
 import { showLocalAsOf } from "@/lib/market-status";
+import { PSYCHOLOGY_SCALE } from "@/lib/profiling/axis-scale";
 import {
   barrierRule,
   bandSentence,
   HORIZON_AHEAD,
   HORIZON_LABEL,
+  psychologyReason,
   riskLevel,
   similarCasesLine,
   TERM,
@@ -479,16 +485,16 @@ export default function StockDetailView({
                         </dl>}
                       </>
                     )}
-                    {volatility && <details className="disclosure">
-                      <summary>계산 근거</summary>
-                      <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0 text-xs text-muted">
+                    <CalcBasis parts={[
+                      ["변동성", volatility && <ul className="m-0 flex list-none flex-col gap-2 p-0 text-xs text-muted">
                         <li>{TERM_INFO.volatility.label} = 최근 250거래일 하루 수익률(로그)의 표준편차 × √252, 코스피 전 종목 중 순위</li>
                         {risk && <>
                           <li>3개월 최고가 대비 = 지금 종가 ÷ 최근 60거래일 최고 종가 − 1</li>
                           <li>최근 3거래일 = 지금 종가 ÷ 3거래일 전 종가 − 1</li>
                         </>}
-                      </ul>
-                    </details>}
+                      </ul>],
+                      ["큰 가격 변동", priceEventBasis(events)],
+                    ]} />
                   </section>
                 </div>
               ) : (
@@ -507,12 +513,6 @@ export default function StockDetailView({
                       </div>
                       {preview && direction && <p className="m-0 text-xs text-muted">{HORIZON_AHEAD[signalHorizon]}</p>}
                       {!preview && <p className="m-0 text-xs text-muted">{topPercentLabel(detail.rankPercentile)}</p>}
-                      {modelBasis && (
-                        <details className="disclosure">
-                          <summary>계산 근거</summary>
-                          <p className="m-0 mt-3 text-xs text-muted">{modelBasis}</p>
-                        </details>
-                      )}
                     </section>
 
                     <section aria-labelledby="more-distribution" className="flex min-w-0 flex-col gap-3">
@@ -562,19 +562,26 @@ export default function StockDetailView({
                       <summary>데이터 출처</summary>
                       <div className="mt-3"><SourceList detail={detail} insights={insights} /></div>
                     </details>
+                    <CalcBasis parts={[
+                      ["모델 신호", modelBasis && <p className="m-0 text-xs text-muted">{modelBasis}</p>],
+                      [TERM.contribution, contributionBasis({ space: chart?.inference.contribution_space, total: chart?.inference.contribution_abs_sum, features: preview ? chart?.inference.features ?? [] : undefined })],
+                      [PSYCHOLOGY_SCALE.name, psychology && <p className="m-0 text-xs text-muted">{psychologyReason(psychology.axis)}</p>],
+                    ]} />
                   </>}
-                  {id === "trading" && (
+                  {id === "trading" && <>
                     <section aria-labelledby="supply-investors" className="flex flex-col gap-4">
                       <h2 id="supply-investors" data-reading-target="trading-heading" className="text-xl font-semibold">{TERM.supply}</h2>
                       <SupplyPanel supply={supply} volume={insights.supplyVolume} />
                     </section>
-                  )}
+                    <CalcBasis parts={[[TERM.supply, supplyBasis(supply, insights.supplyVolume)]]} />
+                  </>}
                   {id === "company" && <>
                     <section aria-labelledby="company-financials" className="flex flex-col gap-4">
                       <h2 id="company-financials" data-reading-target="company-heading" className="text-xl font-semibold">{TAB_LABELS.company}</h2>
-                      <FinancialPanel financial={financial} marketAsOf={currentMarketStatus.date} readingMetricKey={readingMetric?.key} />
+                      <FinancialPanel financial={financial} readingMetricKey={readingMetric?.key} />
                     </section>
                     <DisclosureList disclosures={disclosures} />
+                    <CalcBasis parts={[[TAB_LABELS.company, financialBasis(financial, currentMarketStatus.date)]]} />
                   </>}
                   {id === "news" && (
                     <section aria-labelledby="news-sentiment" className="flex min-w-0 flex-col gap-4">
