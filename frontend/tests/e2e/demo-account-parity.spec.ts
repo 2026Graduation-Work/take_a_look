@@ -33,11 +33,28 @@ async function snapshot(page: Page) {
   return screens;
 }
 
+// 12/18: 종목 상세는 같은 컴포넌트라 데이터만 다르다. 탭마다 '계산 근거'가 맨 아래 하나이고 화살표가 글자 옆인지 두 쪽에서 본다
+async function basisArrows(page: Page) {
+  await page.goto(`/stocks/${portfolioHoldings[0].code}`);
+  const arrows: Record<string, string[]> = {};
+  const tabs = page.getByRole("tablist", { name: "종목 상세" }).getByRole("tab");
+  await expect(tabs.first()).toBeVisible();
+  for (const tab of await tabs.all()) {
+    await tab.click();
+    await page.waitForLoadState("networkidle");
+    const name = (await tab.textContent())!.trim();
+    arrows[name] = await page.getByRole("tabpanel", { name, exact: true }).locator("summary")
+      .filter({ hasText: /^계산 근거$/ }).evaluateAll((list) => list.map((summary) => getComputedStyle(summary, "::after").marginLeft));
+  }
+  return arrows;
+}
+
 test("데모와 계정의 같은 화면은 제목, 링크 밑줄과 색이 같다", async ({ browser }) => {
   test.setTimeout(180_000);
   const demo = await browser.newPage();
   await finishDemo(demo);
   const demoScreens = await snapshot(demo);
+  const demoArrows = await basisArrows(demo);
 
   const account = await browser.newPage();
   const { tables } = await mockSupabaseAuth(account, { profile: PROFILE });
@@ -59,6 +76,12 @@ test("데모와 계정의 같은 화면은 제목, 링크 밑줄과 색이 같�
   await account.getByRole("button", { name: "가입하고 시작" }).click();
   await expect(account).toHaveURL("/");
   const accountScreens = await snapshot(account);
+  const accountArrows = await basisArrows(account);
+  for (const arrows of [demoArrows, accountArrows]) {
+    for (const [tab, list] of Object.entries(arrows)) expect.soft(list.length <= 1 && list.every((margin) => margin === "0px"), tab).toBe(true);
+  }
+  expect(Object.values(demoArrows).filter((list) => list.length === 1).length).toBeGreaterThan(0);
+  expect.soft(Object.keys(accountArrows)).toEqual(Object.keys(demoArrows));
 
   for (const route of ROUTES) {
     expect.soft(accountScreens[route].errors, route).toEqual([]);

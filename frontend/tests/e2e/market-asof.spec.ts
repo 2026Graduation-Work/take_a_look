@@ -39,8 +39,8 @@ for (const scenario of [
     }
 
     await page.getByRole("tab", { name: "회사 상태", exact: true }).click();
-    const financial = page.getByRole("tabpanel", { name: "회사 상태", exact: true }).getByRole("region", { name: "회사 상태", exact: true });
-    await financial.getByText("계산 근거", { exact: true }).click();
+    const financial = page.getByRole("tabpanel", { name: "회사 상태", exact: true }).locator("details.basis");
+    await financial.locator("summary").click();
     await expect(financial.getByText(/^재무 /)).toContainText("2026");
     await expect(financial.getByText(/PER\/PBR 주가 2026\.09\.21 종가 기준/)).toHaveCount(scenario.showLocal ? 1 : 0);
     await expect(page.getByRole("link", { name: "가상 공시 테스트" })).toBeVisible();

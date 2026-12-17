@@ -17,7 +17,6 @@ import {
   FEW_ARTICLES,
   TERM_INFO,
   compareLine,
-  psychologyReason,
   checkpointReason,
   PSYCHOLOGY_NOTE,
   TERM,
@@ -507,16 +506,19 @@ export function SupplyPanel({ supply, volume }: { supply: SupplyDemandDay[] | nu
         <TermLabel term="net_buy" /> 수량(주), {supply[0].date.replaceAll("-", ".")} ~ {supply[supply.length - 1].date.replaceAll("-", ".")}
       </div>
       <Why>누가 사고팔았는지를 하루 거래량과 견줘 보면 움직임이 큰지 작은지 알 수 있어요.</Why>
-      <details className="disclosure">
-        <summary>계산 근거</summary>
-        <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0 text-xs font-normal text-muted">
-          <li>순매수 합계 = 최근 {supply.length}영업일 동안 투자자별로 산 주식 수 − 판 주식 수, 기타법인 제외</li>
-          <li>{volume
-            ? `하루 평균 거래량 대비 = |순매수 합계| ÷ 같은 기간 하루 평균 거래량(${formatShares(Math.round(volume)).replace(/^\+/, "")})`
-            : "같은 기간 거래량 기록이 없어 거래량 대비 비율은 빼고 보여 줘요."}</li>
-        </ul>
-      </details>
     </>
+  );
+}
+
+export function supplyBasis(supply: SupplyDemandDay[] | null, volume: number | null): ReactNode {
+  if (!supply?.length) return null;
+  return (
+    <ul className="m-0 flex list-none flex-col gap-2 p-0 text-xs font-normal text-muted">
+      <li>순매수 합계 = 최근 {supply.length}영업일 동안 투자자별로 산 주식 수 − 판 주식 수, 기타법인 제외</li>
+      <li>{volume
+        ? `하루 평균 거래량 대비 = |순매수 합계| ÷ 같은 기간 하루 평균 거래량(${formatShares(Math.round(volume)).replace(/^\+/, "")})`
+        : "같은 기간 거래량 기록이 없어 거래량 대비 비율은 빼고 보여 줘요."}</li>
+    </ul>
   );
 }
 
@@ -541,7 +543,7 @@ export const FINANCIAL_GROUPS = [
   { title: "주가와 비교", readingTarget: "company-valuation" as const, keys: ["per", "pbr"] },
 ];
 
-export function FinancialPanel({ financial, marketAsOf, readingMetricKey }: { financial: FinancialSnapshot | null; marketAsOf: string; readingMetricKey?: string }) {
+export function FinancialPanel({ financial, readingMetricKey }: { financial: FinancialSnapshot | null; readingMetricKey?: string }) {
   if (!financial) return <Unavailable>이 종목은 아직 재무를 모으지 않아요. 로그인한 계정의 보유 종목이나 관심 종목에 넣으면 매주 월요일 오전에 최신 정기보고서로 채워요.</Unavailable>;
   const value = (key: string) => financial.metrics.find((metric) => metric.key === key)?.value;
   const roe = value("roe");
@@ -583,22 +585,27 @@ export function FinancialPanel({ financial, marketAsOf, readingMetricKey }: { fi
         </section>
       ))}
       <Why>가격과 별개로 회사의 기초 체력을 코스피 다른 회사들과 견줘 볼 수 있어요.</Why>
-      <details className="disclosure">
-        <summary>계산 근거</summary>
-        <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0 text-xs font-normal text-muted">
-          {financial.metrics.map((metric) => (
-            <li key={metric.key}>
-              <span>{metric.label}</span> = {metric.basis}
-            </li>
-          ))}
-        </ul>
-        <p className="m-0 mt-3 text-2xs text-muted">
-          재무 {financial.period}{financial.valuationPriceAsOf && showLocalAsOf(financial.valuationPriceAsOf, marketAsOf) && `, PER/PBR 주가 ${financial.valuationPriceAsOf.replaceAll("-", ".")} 종가 기준`}
-        </p>
-        <p className="m-0 mt-2 text-2xs text-muted tabular-nums">
-          비교 기준은 {FINANCIAL_MEDIANS.basis} {FINANCIAL_MEDIANS.companies}개사의 {FINANCIAL_MEDIANS.fiscal_year}년 사업보고서로 계산한 중간값이에요({FINANCIAL_MEDIANS.as_of.replaceAll("-", ".")} 시가총액 기준). 업종 분류가 없어 업종 대신 코스피 전체와 견줘요.
-        </p>
-      </details>
+    </>
+  );
+}
+
+export function financialBasis(financial: FinancialSnapshot | null, marketAsOf: string): ReactNode {
+  if (!financial) return null;
+  return (
+    <>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0 text-xs font-normal text-muted">
+        {financial.metrics.map((metric) => (
+          <li key={metric.key}>
+            <span>{metric.label}</span> = {metric.basis}
+          </li>
+        ))}
+      </ul>
+      <p className="m-0 mt-3 text-2xs text-muted">
+        재무 {financial.period}{financial.valuationPriceAsOf && showLocalAsOf(financial.valuationPriceAsOf, marketAsOf) && `, PER/PBR 주가 ${financial.valuationPriceAsOf.replaceAll("-", ".")} 종가 기준`}
+      </p>
+      <p className="m-0 mt-2 text-2xs text-muted tabular-nums">
+        비교 기준은 {FINANCIAL_MEDIANS.basis} {FINANCIAL_MEDIANS.companies}개사의 {FINANCIAL_MEDIANS.fiscal_year}년 사업보고서로 계산한 중간값이에요({FINANCIAL_MEDIANS.as_of.replaceAll("-", ".")} 시가총액 기준). 업종 분류가 없어 업종 대신 코스피 전체와 견줘요.
+      </p>
     </>
   );
 }
@@ -695,24 +702,50 @@ export function ContributionPanel({
         })}
       </ul>
       <Why>신호가 한 가지 근거에 쏠렸는지 보고, 그 근거가 내 판단과 맞는지 견줘 볼 수 있어요.</Why>
-      <details className="disclosure">
-        <summary>계산 근거</summary>
-        <div className="flex flex-col gap-2">
-        {!total && <p className="m-0 text-xs text-muted">전체 항목의 영향 크기 합이 없거나 0이라 비중은 미제공이에요.</p>}
-        <dl className="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 text-sm">
-          {features.map(feature => (
-            <div key={feature.name} className="contents">
-              <dt>{feature.label_ko}</dt>
-              <dd className="m-0 text-right tabular-nums">{contributionPercent(feature.contribution, total)}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="m-0 whitespace-pre-line text-xs text-muted">{`숫자는 전체 항목에서 해당 항목이 차지하는 영향 비중이며, 확률이나 점수의 증감률은 아니에요.
+    </>
+  );
+}
+
+export function contributionBasis({ space, features, total }: {
+  space?: ChartSnapshot["inference"]["contribution_space"];
+  features?: ChartSnapshot["inference"]["features"];
+  total?: number;
+}): ReactNode {
+  if (!contributionTargetWord(space) || !features?.length) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      {!total && <p className="m-0 text-xs text-muted">전체 항목의 영향 크기 합이 없거나 0이라 비중은 미제공이에요.</p>}
+      <dl className="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 text-sm">
+        {features.map(feature => (
+          <div key={feature.name} className="contents">
+            <dt>{feature.label_ko}</dt>
+            <dd className="m-0 text-right tabular-nums">{contributionPercent(feature.contribution, total)}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="m-0 whitespace-pre-line text-xs text-muted">{`숫자는 전체 항목에서 해당 항목이 차지하는 영향 비중이며, 확률이나 점수의 증감률은 아니에요.
 전체 항목의 절댓값을 더하면 100%예요. 여기서는 일부만 보여 합이 100%가 아닐 수 있어요.
 점수를 바꾼 항목은 비중의 크기가 10% 이상이면 ‘크게’, 그보다 작으면 ‘조금’이라고 써요. 막대 길이는 보이는 항목 중 가장 큰 값을 기준으로 비교해요.`}</p>
-        </div>
-      </details>
-    </>
+    </div>
+  );
+}
+
+/** 탭마다 맨 아래 하나만 두는 '계산 근거'. 블록별 소제목 아래 그 블록의 식과 원자료를 모은다(DESIGN.md 펼치기 예외) */
+export function CalcBasis({ parts }: { parts: [title: string, body: ReactNode][] }) {
+  const shown = parts.filter(([, body]) => body);
+  if (!shown.length) return null;
+  return (
+    <details className="disclosure basis">
+      <summary>계산 근거</summary>
+      <div className="mt-2 flex flex-col gap-4">
+        {shown.map(([title, body]) => (
+          <section key={title} aria-label={`${title} 계산 근거`} className="flex flex-col gap-2">
+            <h3 className="m-0 text-sm font-semibold text-ink">{title}</h3>
+            {body}
+          </section>
+        ))}
+      </div>
+    </details>
   );
 }
 
@@ -724,10 +757,6 @@ export function PricePsychology({ psychology }: { psychology: NonNullable<StockI
         <StageBar axis={PSYCHOLOGY_SCALE} value={psychology.axis} title="최근 가격 흐름" />
       </div>
       <p className="m-0 text-xs text-muted">{PSYCHOLOGY_NOTE}</p>
-      <details className="disclosure">
-        <summary>계산 근거</summary>
-        <p className="m-0 mt-3 text-xs text-muted">{psychologyReason(psychology.axis)}</p>
-      </details>
     </section>
   );
 }

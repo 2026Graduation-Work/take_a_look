@@ -153,17 +153,18 @@ test("keyboard and touch open chart markers without additional reads", async ({ 
   await expect(panel(page)).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(disclosures(page).getByRole("link").first()).toBeFocused();
-  const calculation = panel(page).locator("details").filter({ hasText: "계산 근거" });
-  const summary = calculation.locator("summary");
-  const sample = calculation.getByText("2026.06.30 ~ 2026.09.21의 일간 로그수익률 60개", { exact: false });
-  const coverage = calculation.getByText("최근 거래일 중 58일을 비교했고, 2일을 제외했어요.");
-  await expect(sample).toBeHidden();
-  await summary.press("Enter");
-  await expect(sample).toBeVisible();
-  await expect(coverage).toBeVisible();
+  await expect(panel(page).getByText("계산 근거", { exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(panel(page)).toHaveCount(0);
   await expect(marker(page, middle)).toBeFocused();
+  // 12/18: 큰 가격 변동 계산 근거는 탭 맨 아래 '계산 근거' 안 소제목
+  const calculation = page.getByRole("tabpanel", { name: "한눈에 보기" }).locator("details.basis");
+  const sample = calculation.getByText("2026.06.30 ~ 2026.09.21의 일간 로그수익률 60개", { exact: false });
+  await expect(sample).toBeHidden();
+  await calculation.locator("summary").press("Enter");
+  await expect(calculation.getByRole("heading", { name: "큰 가격 변동" })).toBeVisible();
+  await expect(sample).toBeVisible();
+  await expect(calculation.getByText("최근 거래일 중 58일을 비교했고, 2일을 제외했어요.")).toBeVisible();
 
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
@@ -177,10 +178,6 @@ test("keyboard and touch open chart markers without additional reads", async ({ 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     if (width === 390) await capturePanel(page, "tap-popup");
     expect(box.height).toBeLessThanOrEqual(422);
-    await summary.tap();
-    await expect(sample).toBeVisible();
-    await coverage.scrollIntoViewIfNeeded();
-    await expect(coverage).toBeInViewport();
     await page.touchscreen.tap(8, Math.round(box.y + box.height / 2));
     await expect(panel(page)).toHaveCount(0);
   }
