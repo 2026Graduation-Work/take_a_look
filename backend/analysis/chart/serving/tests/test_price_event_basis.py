@@ -15,10 +15,11 @@ DIGEST = "a" * 64
 def prices():
     dates = pd.bdate_range("2024-01-02", periods=280)
     close = 100 * np.exp(np.cumsum(np.sin(np.arange(len(dates))) / 100))
-    return pd.DataFrame({
+    frame = pd.DataFrame({
         "Date": dates, "Close": close, "RawClose": np.where(np.arange(len(dates)) < 250, close * 2, close),
         "Volume": np.where(np.arange(len(dates)) == 219, 0, 100),
     })
+    return frame.assign(AdjustmentFactor=frame.Close / frame.RawClose)
 
 
 def export(frame, expected, **kwargs):
