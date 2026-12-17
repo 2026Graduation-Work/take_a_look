@@ -104,9 +104,9 @@ test("종목 상세는 주가, 개인화 안내, 판단 근거 탭을 이어서 
   await expect(earnings.getByText("9.4%", { exact: true })).toBeVisible();
   await expect(debt.getByText("104.8%", { exact: true })).toBeVisible();
   await expect(valuation.getByText("8.6배", { exact: true })).toBeVisible();
-  const basisDate = financial.getByText(/PER\/PBR 주가 2026\.09\.21 종가 기준/);
+  const basisDate = company.getByText(/PER\/PBR 주가 2026\.09\.21 종가 기준/);
   await expect(basisDate).toBeHidden();
-  await financial.getByText("계산 근거", { exact: true }).click();
+  await company.locator("details.basis summary").click();
   await expect(basisDate).toBeVisible();
   await expect(company.getByRole("heading", { name: "최근 공시" })).toBeVisible();
   await expect(company.getByRole("link", { name: "가상 공시 테스트" })).toHaveAttribute("href", /dart\.fss\.or\.kr/);
@@ -122,8 +122,30 @@ test("종목 상세는 주가, 개인화 안내, 판단 근거 탭을 이어서 
   await expectWideTab(model);
   const mood = model.getByRole("region", { name: "가격 흐름 분위기" });
   await expect(mood.getByRole("img")).toBeVisible();
-  await mood.locator("summary").click();
-  await expect(mood.getByText(/가격 흐름 분위기 점수/)).toBeVisible();
+  await model.locator("details.basis summary").click();
+  await expect(model.getByRole("region", { name: "가격 흐름 분위기 계산 근거" }).getByText(/가격 흐름 분위기 점수/)).toBeVisible();
+});
+
+// 12/18: 탭마다 '계산 근거'는 맨 아래 하나, 펼침 화살표는 글자 바로 옆(데모와 계정이 같은 컴포넌트)
+test("종목 상세 탭마다 계산 근거는 맨 아래 하나이고 화살표가 글자 옆에 있다", async ({ page }) => {
+  await finishDemo(page);
+  await page.goto("/stocks/000660");
+  const tabList = page.getByRole("tablist", { name: "종목 상세" });
+  for (const name of ["한눈에 보기", "모델이 본 이유", "회사 상태", "시장 분위기", "누가 사고팔았나"]) {
+    await tabList.getByRole("tab", { name, exact: true }).click();
+    const panel = page.getByRole("tabpanel", { name, exact: true });
+    const basis = panel.getByText("계산 근거", { exact: true });
+    if (name === "시장 분위기") { await expect(basis).toHaveCount(0); continue; }
+    await expect(basis).toHaveCount(1);
+    const details = panel.locator("details.basis");
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const [detailsBox, panelBox] = await Promise.all([details.boundingBox(), panel.boundingBox()]);
+      expect(detailsBox!.y + detailsBox!.height).toBeGreaterThan(panelBox!.y + panelBox!.height - 64); // 탭 맨 아래
+      // 화살표(::after)가 오른쪽 끝으로 밀리지 않고 글자 바로 뒤에 붙는다
+      expect(await details.locator("summary").evaluate((summary) => getComputedStyle(summary, "::after").marginLeft)).toBe("0px");
+    }
+  }
 });
 
 test("모델 신호가 없는 종목에서도 최근 공시와 뉴스에 접근할 수 있다", async ({ page }) => {

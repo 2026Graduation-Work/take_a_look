@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { featureLabel } from "../../lib/featureLabels.ts";
 import { contributionPercent, contributionWord } from "../../lib/display.ts";
+
+// 12/18: 계산 근거는 탭 맨 아래 하나(DESIGN.md 펼치기 예외)
+const basis = (page: Page) => page.getByRole("tabpanel", { name: "모델이 본 이유" }).locator("details.basis");
 
 const snapshots = JSON.parse(readFileSync("../backend/analysis/chart/serving/previews/2026-09-21/snapshots.json", "utf8"));
 const rows = snapshots.map((payload: { batch_id: string; stock_code: string; horizon: number }) => ({
@@ -54,9 +57,9 @@ test("model tab retains both periods, source and historical returns", async ({ p
   await expect(page.getByRole("tablist", { name: "종목 상세" }).getByRole("tab")).toHaveCount(5);
   const model = page.getByRole("region", { name: "모델이 본 이유", exact: true });
   const expected = snapshots.find((s: { horizon: number }) => s.horizon === 20).inference.features;
-  await expect(model.getByText("계산 근거", { exact: true })).toBeVisible();
+  await expect(basis(page).getByText("계산 근거", { exact: true })).toBeVisible();
   await expect(model.getByText(expected[0].contribution.toFixed(4), { exact: true })).not.toBeVisible();
-  await model.locator("summary", { hasText: "계산 근거" }).click();
+  await basis(page).locator("summary").click();
   await expect(model.locator("[data-model-feature]")).toHaveCount(Math.min(3, expected.length));
   for (const [index, feature] of expected.entries()) {
     if (index < 3) {
@@ -64,14 +67,12 @@ test("model tab retains both periods, source and historical returns", async ({ p
       await expect(row).toContainText(featureLabel(feature.name, feature.label_ko));
       await expect(row).toContainText(contributionWord(feature.contribution, "상승")); // 미리보기 표본은 class_2(상승)
     }
-    await expect(model.locator("dd").nth(index)).toContainText("미제공");
+    await expect(basis(page).locator("dd").nth(index)).toContainText("미제공");
   }
   await expect(model).not.toContainText(/비율 합 100%|뉴스 분위기|회사 체력|사고판 주체/);
   await expect(page.locator("[data-zero-line]")).toHaveCount(1);
   await expect(page.locator('section[aria-labelledby="more-distribution"]')).not.toContainText(/이하|이상/);
-  const modelSignal = page.getByRole("region", { name: "모델 신호 하락" });
-  await modelSignal.getByText("계산 근거", { exact: true }).click();
-  await expect(modelSignal).toContainText(/모델 신호 기준선: 위 [\d,]+원, 아래 [\d,]+원/);
+  await expect(basis(page).getByRole("region", { name: "모델 신호 계산 근거" })).toContainText(/모델 신호 기준선: 위 [\d,]+원, 아래 [\d,]+원/);
   await page.getByRole("tab", { name: "1주", exact: true }).click();
   await expect(page.getByRole("tab", { name: "1주", selected: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "모델 신호 하락" })).toBeVisible();
@@ -112,11 +113,11 @@ test("feature shares use the whole-model denominator and raw values are collapse
   }
   await expect(model).not.toContainText("기여도");
   await expect(model).not.toContainText("제공된 다른");
-  await expect(model.locator("details.disclosure")).not.toHaveAttribute("open", "");
-  await model.locator("summary", { hasText: "계산 근거" }).click();
-  await expect(model.locator("dd")).toHaveCount(features.length);
-  await expect(model.locator("dd").first()).toContainText(contributionPercent(features[0].contribution, 1));
-  await expect(model).toContainText("전체 항목의 절댓값을 더하면 100%");
+  await expect(basis(page)).not.toHaveAttribute("open", "");
+  await basis(page).locator("summary").click();
+  await expect(basis(page).locator("dd")).toHaveCount(features.length);
+  await expect(basis(page).locator("dd").first()).toContainText(contributionPercent(features[0].contribution, 1));
+  await expect(basis(page)).toContainText("전체 항목의 절댓값을 더하면 100%");
   await expect(model.locator("[data-model-feature]")).not.toContainText(["영향 비중", "관측값", "관측값"]);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -250,14 +251,14 @@ test("shares use the entire denominator while bars retain relative scaling and c
   }
   await expect(items.nth(2)).toContainText("조금 낮췄어요");
   await expect(items).not.toContainText(["관측값", "관측값", "관측값"]);
-  await panel.getByText("계산 근거", { exact: true }).click();
-  await expect(panel.locator("dd").nth(0)).toHaveText("+12%");
-  await expect(panel.locator("dd").nth(1)).toHaveText("−12%");
-  await expect(panel.locator("dd").nth(2)).toHaveText("−(0.1% 미만)");
-  await expect(panel).not.toContainText("+0.1200");
-  await expect(panel).not.toContainText("모델에 넣은 값:");
-  await expect(panel.locator("details dd")).toHaveCount(5);
-  await expect(panel).not.toContainText("계산 방법:");
+  await basis(page).locator("summary").click();
+  await expect(basis(page).locator("dd").nth(0)).toHaveText("+12%");
+  await expect(basis(page).locator("dd").nth(1)).toHaveText("−12%");
+  await expect(basis(page).locator("dd").nth(2)).toHaveText("−(0.1% 미만)");
+  await expect(basis(page)).not.toContainText("+0.1200");
+  await expect(basis(page)).not.toContainText("모델에 넣은 값:");
+  await expect(basis(page).locator("dd")).toHaveCount(5);
+  await expect(basis(page)).not.toContainText("계산 방법:");
   const headingRow = items.first().locator("div").first();
   const rightText = headingRow.locator("span").last();
   const [rowBounds, textBounds] = await Promise.all([headingRow.boundingBox(), rightText.boundingBox()]);
@@ -337,10 +338,10 @@ test("mobile feature names stay on one line and detailed copy explains size word
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   }
   await expect(panel.getByText("하락 점수를 높이고 낮춘 정도예요. 예측 확률이나 수익률이 아니에요.", { exact: true })).toHaveCount(0);
-  await panel.getByText("계산 근거", { exact: true }).click();
-  await expect(panel).not.toContainText("이번 하락 점수에 대한 영향 비중이에요.");
-  await expect(panel).toContainText("10% 이상이면 ‘크게’, 그보다 작으면 ‘조금’");
-  await expect(panel).toContainText("전체 항목의 절댓값을 더하면 100%");
-  await expect(panel.locator("p").filter({ hasText: "전체 항목의 절댓값" })).toHaveCSS("white-space", "pre-line");
-  await expect(panel.locator("dd").first()).toHaveText("−12%");
+  await basis(page).locator("summary").click();
+  await expect(basis(page)).not.toContainText("이번 하락 점수에 대한 영향 비중이에요.");
+  await expect(basis(page)).toContainText("10% 이상이면 ‘크게’, 그보다 작으면 ‘조금’");
+  await expect(basis(page)).toContainText("전체 항목의 절댓값을 더하면 100%");
+  await expect(basis(page).locator("p").filter({ hasText: "전체 항목의 절댓값" })).toHaveCSS("white-space", "pre-line");
+  await expect(basis(page).locator("dd").first()).toHaveText("−12%");
 });
