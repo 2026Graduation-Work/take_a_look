@@ -96,7 +96,7 @@
 .metricCard { border: 1px solid var(--color-line-soft); border-radius: 12px; padding: 12px; min-width: 0; }
 .metricValue { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .barRow { display: grid; gap: 8px; align-items: center; grid-template-columns: minmax(0, 1fr) 56px; margin-block: 6px; text-align: end; font-size: 13px; }
-.disclosure summary { display: list-item; min-height: 44px; line-height: 44px; color: var(--color-ink); cursor: pointer; }
+.disclosure summary { min-height: 44px; color: var(--color-ink); } /* 화살표와 줄 모양은 전역 .disclosure */
 .kv div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--color-line-soft); }
 .kv dt { color: var(--color-muted); }
 .kv dd { color: var(--color-ink); text-align: end; overflow-wrap: anywhere; min-width: 0; max-width: 70%; }

@@ -216,8 +216,8 @@ function SignupConsent() {
           <input type="checkbox" name="privacy" required className={box} />
           <span><span className="text-muted">[필수]</span> 개인정보 수집과 이용에 동의해요</span>
         </label>
-        <details className="ml-6 text-xs text-muted">
-          <summary className="cursor-pointer text-brand">내용 보기</summary>
+        <details className="disclosure ml-6 text-xs text-muted">
+          <summary className="text-xs text-brand">내용 보기</summary>
           <dl className="m-0 mt-2 flex flex-col gap-2">
             {PRIVACY_ITEMS.map(([title, what, why]) => (
               <div key={title}>

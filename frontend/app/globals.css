@@ -391,7 +391,7 @@ summary::-webkit-details-marker {
   }
 
   /* 접기: <details class="disclosure"><summary>라벨 <span class="count">N개</span></summary>…</details>
-     한 줄 전체가 누르는 행(44px)이고, 오른쪽에 개수(있으면)와 펼침 화살표. 열리면 화살표가 돈다. 내용은 바로 아래 */
+     한 줄 전체가 누르는 행(44px)이고, 글자 옆에 펼침 화살표(개수가 있으면 오른쪽 끝에 개수와 화살표). 열리면 화살표가 돈다. 내용은 바로 아래 */
   .disclosure > summary {
     display: flex;
     align-items: center;
@@ -416,15 +416,12 @@ summary::-webkit-details-marker {
     content: "";
     width: 0.5rem;
     height: 0.5rem;
-    margin-left: auto;
     border-right: 1.5px solid var(--color-muted);
     border-bottom: 1.5px solid var(--color-muted);
+    /* 화살표는 글자 옆(간격 0.5rem + 0.25rem = 12px). 개수가 붙은 카드 모양 줄만 개수 뒤 오른쪽 끝(12/18) */
+    margin-left: 0.25rem;
     transform: rotate(45deg) translateY(-2px);
     transition: transform var(--dur-base) var(--ease-out);
-  }
-  /* 계산 근거: 화살표를 글자 바로 옆에 둔다(카드 모양 줄은 위 규칙대로 오른쪽) */
-  .disclosure.basis > summary::after {
-    margin-left: 0;
   }
   .disclosure[open] > summary::after {
     transform: rotate(-135deg) translateY(-2px);

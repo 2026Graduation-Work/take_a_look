@@ -78,7 +78,7 @@ test("데모와 계정의 같은 화면은 제목, 링크 밑줄과 색이 같�
   const accountScreens = await snapshot(account);
   const accountArrows = await basisArrows(account);
   for (const arrows of [demoArrows, accountArrows]) {
-    for (const [tab, list] of Object.entries(arrows)) expect.soft(list.length <= 1 && list.every((margin) => margin === "0px"), tab).toBe(true);
+    for (const [tab, list] of Object.entries(arrows)) expect.soft(list.length <= 1 && list.every((margin) => margin === "4px"), tab).toBe(true);
   }
   expect(Object.values(demoArrows).filter((list) => list.length === 1).length).toBeGreaterThan(0);
   expect.soft(Object.keys(accountArrows)).toEqual(Object.keys(demoArrows));
