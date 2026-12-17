@@ -47,6 +47,13 @@ test("키보드만으로 시장 흔들림 설명과 제외 항목을 열고 닫�
   await expect(list).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(list).toBeHidden();
+  // 12/18: 개수가 붙은 카드 모양 줄은 화살표가 오른쪽 끝, 나머지 접기는 글자 옆 12px
+  const countBox = (await summary.locator(".count").boundingBox())!;
+  const rowBox = (await summary.boundingBox())!;
+  expect(rowBox.x + rowBox.width - (countBox.x + countBox.width)).toBeLessThan(40);
+  await page.goto("/profile");
+  const how = page.locator("summary", { hasText: "어떻게 나온 결과인가요?" });
+  expect(await how.evaluate((node) => getComputedStyle(node, "::after").marginLeft)).toBe("4px");
 });
 
 test("마우스는 올려도 열리지 않고, 누르면 열리고 바깥을 누르면 닫힌다", async ({ page }) => {

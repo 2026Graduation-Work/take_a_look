@@ -3,7 +3,7 @@
 import { featureDescription } from "@/lib/featureLabels";
 import MarketDetail from "./market-detail";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import {
   Line,
   LineChart,
@@ -230,8 +230,12 @@ export function NewsSentimentPanel({
             role="tablist"
             aria-label="뉴스 분위기 기간"
             data-reading-target="news-periods"
+            data-touched={sentimentSwapped || undefined}
+            style={{ "--count": sentimentTabs.length, "--index": Math.max(0, sentimentTabs.indexOf(selectedSentimentPeriod)) } as CSSProperties}
             onKeyDown={onSentimentTabKeyDown}
           >
+            {/* 1주/4주(Segmented)와 같은 흰 면 */}
+            <span aria-hidden className="segmented-thumb" />
             {sentimentTabs.map((period) => {
               const label: Record<SentimentPeriod, string> = { day: "일별", month: "월별", year: "연별" };
               return (

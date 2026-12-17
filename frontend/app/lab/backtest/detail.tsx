@@ -71,7 +71,7 @@ export function PeriodControls({ periods, year, setYear, benchmarks, benchmark, 
 }
 
 function Disclosure({ title, children }: { title: string; children: React.ReactNode }) {
-  return <details className={styles.disclosure}><summary>{title}</summary>{children}</details>;
+  return <details className={`disclosure ${styles.disclosure}`}><summary>{title}</summary>{children}</details>;
 }
 
 function Settings({ run, model }: { run: Run; model?: Model }) {
@@ -116,7 +116,7 @@ function Failure({ run, fix }: { run: Run; fix: () => void }) {
     <p>{lead}</p>
     {run.status.status === "failed" && <pre className={styles.log}>{run.status.error?.hint ??
       `python -m experiments.run_backtest --config ${run.configPath ?? "<수정한 설정 파일>"}`}</pre>}
-    <details className={styles.disclosure} onToggle={(event) => {
+    <details className={`disclosure ${styles.disclosure}`} onToggle={(event) => {
       if (event.currentTarget.open && run.jobId && log === undefined) {
         void read<{ log: string }>(new URLSearchParams({ read: "log", id: run.jobId }))
           .then(({ log }) => setLog(log || reason), () => setLog(reason));

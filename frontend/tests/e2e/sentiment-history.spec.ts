@@ -38,6 +38,13 @@ test("전체 일·월·연 기간 탐색과 오늘 Live 선 연결", async ({ pa
   await expect(page.getByText("월 평균과 연 평균은 과거 뉴스와 오늘 Live 기사를 기사 수에 따라 함께 반영해요.")).toBeVisible();
   await tabs.getByRole("tab", { name: "연별", exact: true }).click();
   await expect(tick("2016")).toHaveCount(1);
+  // 12/18: 1주/4주와 같이 고른 칸에 흰 면이 있다(빠지면 선택 표시가 사라진다)
+  const thumb = tabs.locator(".segmented-thumb");
+  const selected = tabs.getByRole("tab", { name: "연별", exact: true });
+  await expect.poll(async () => {
+    const [a, b] = await Promise.all([thumb.boundingBox(), selected.boundingBox()]);
+    return Math.round(a!.x + a!.width / 2 - (b!.x + b!.width / 2));
+  }).toBe(0);
   await expect(tick(currentMonth.slice(0, 4))).toHaveCount(1);
   await expect(panel.locator('[data-sentiment-live="today"]')).toHaveCount(0);
   await tabs.getByRole("tab", { name: "연별", exact: true }).press("ArrowRight");

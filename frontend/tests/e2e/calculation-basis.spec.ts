@@ -143,7 +143,7 @@ test("종목 상세 탭마다 계산 근거는 맨 아래 하나이고 화살표
       const [detailsBox, panelBox] = await Promise.all([details.boundingBox(), panel.boundingBox()]);
       expect(detailsBox!.y + detailsBox!.height).toBeGreaterThan(panelBox!.y + panelBox!.height - 64); // 탭 맨 아래
       // 화살표(::after)가 오른쪽 끝으로 밀리지 않고 글자 바로 뒤에 붙는다
-      expect(await details.locator("summary").evaluate((summary) => getComputedStyle(summary, "::after").marginLeft)).toBe("0px");
+      expect(await details.locator("summary").evaluate((summary) => getComputedStyle(summary, "::after").marginLeft)).toBe("4px");
     }
   }
 });
