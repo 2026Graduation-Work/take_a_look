@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import vectorbt as vbt
 from experiments.config import validate_backtest_label_alignment
-from experiments.train_src.labels import reached_down, reached_up
+from experiments.train_src.labels import barrier_labels, reached_down, reached_up
 from shared.io import atomic_json
 
 TRADING_DAYS_PER_YEAR = 252
@@ -61,6 +61,19 @@ class ExecutionResult:
         return traded / float(equity.mean()) * TRADING_DAYS_PER_YEAR / len(equity)
 
 
+def segment_cut_signals(price_df, horizon, up_mult, down_mult):
+    """Date × Code: True after the last labeled day of a price segment that a later segment follows.
+    Training labels are computed per segment, so such signal days were never training or ML
+    evaluation samples, and a position bought on them could meet the break (also after a long halt)."""
+    prices = price_df.sort_values(["Code", "Date"], kind="stable")
+    labeled = barrier_labels(prices, horizon, up_mult=up_mult, down_mult=down_mult).notna()
+    group = prices.groupby(["Code", "SegmentId"], sort=False).Date
+    last_labeled = prices.Date.where(labeled).groupby([prices.Code, prices.SegmentId], sort=False).transform("max")
+    followed = group.transform("max") < prices.groupby("Code").Date.transform("max")
+    cut = followed & (last_labeled.isna() | (prices.Date > last_labeled))
+    return prices.assign(Cut=cut).pivot(index="Date", columns="Code", values="Cut")
+
+
 def simulate(config, entries, price_df, priority=None, daily_buys=None):
     """entries: candidate stocks per day. With priority and daily_buys, candidates are tried in
     priority order until that day's buy count is reached (the random baseline uses this)."""
@@ -103,8 +116,12 @@ def simulate(config, entries, price_df, priority=None, daily_buys=None):
         if "UniverseEligible" in price_df
         else fields["Open"].notna()
     )
+    segment_cut = pd.DataFrame(False, index=days, columns=codes)
     if segments is not None:
         eligible &= segments.notna() & segments.eq(segments.shift(lag))
+        segment_cut = (segment_cut_signals(price_df, horizon, bt["up_mult"], bt["down_mult"])
+                       .reindex(index=days, columns=codes).eq(True)
+                       .shift(lag, fill_value=False))
     # Barriers are anchored where the label is: the signal day's close and Sigma.
     signal_close = fields["Close"].shift(lag)
     signal_sigma = fields["Sigma"].shift(lag)
@@ -242,6 +259,9 @@ def simulate(config, entries, price_df, priority=None, daily_buys=None):
             if not available[code] or halted[code] or not eligible.loc[day, code]:
                 exclusions.append({"date": str(day.date()), "code": code, "reason": "entry_ineligible"})
                 continue
+            if segment_cut.loc[day, code]:
+                exclusions.append({"date": str(day.date()), "code": code, "reason": "label_window_crosses_segment"})
+                continue
             sigma, anchor = signal_sigma.loc[day, code], signal_close.loc[day, code]
             if np.isinf(sigma):
                 raise ValueError("Non-finite signal Sigma")
@@ -368,6 +388,7 @@ def save_execution(result, out_dir):
                                  "delisting": "zero_valuation_zero_cash_recovery",
                                  "barrier_anchor": "signal_close_and_sigma",
                                  "expiry": "close_of_max_holding_session",
-                                 "period_end": "liquidate_at_final_close"},
+                                 "period_end": "liquidate_at_final_close",
+                                 "segment_boundary": "skip_signals_without_a_segment_label"},
         },
     )

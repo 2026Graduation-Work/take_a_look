@@ -215,30 +215,50 @@ def test_confirmed_delisting_is_not_applied_before_its_date(tmp_path):
         simulate(cfg, entries, prices)
 
 
-@pytest.mark.parametrize("held", [False, True])
-def test_training_segment_change_blocks_a_report_only_for_a_held_position(tmp_path, monkeypatch, held):
+def test_signal_whose_label_window_reaches_a_segment_end_is_not_traded():
+    # Training labels are computed per segment, so signal day 0 has no label when its 2-session
+    # window reaches the break on day 2. The backtest trades only the samples the model was judged on.
+    prices = bars([SIGNAL, FLAT, FLAT], code="000700")
+    prices["SegmentId"] = ["first", "first", "second"]
+    entries = signals(prices, [(1, "000700")])
+    result = simulate(config(max_holding_days=2), entries, prices)
+    assert result.events.empty
+    assert result.exclusions == [{"date": "2024-01-03", "code": "000700",
+                                  "reason": "label_window_crosses_segment"}]
+    # A one-session window ends inside the first segment, so the same signal trades and exits in time.
+    result = simulate(config(max_holding_days=1), entries, prices)
+    assert result.events.side.tolist() == ["buy", "sell"]
+    assert result.events.iloc[-1].date.normalize() == prices.Date.iloc[1]
+
+
+def test_signal_before_a_long_halt_into_a_segment_end_is_not_traded():
+    # Five halted sessions exhaust the 2.5 × H search window, so day 0 has no label in either
+    # basis; the break after the halt still ends the segment, so the entry is skipped.
+    prices = bars([SIGNAL, FLAT, *[HALT] * 5, FLAT], code="005420")
+    prices["SegmentId"] = ["first"] * 7 + ["second"]
+    entries = signals(prices, [(1, "005420")])
+    result = simulate(config(max_holding_days=2), entries, prices)
+    assert result.events.empty
+    assert [row["reason"] for row in result.exclusions] == ["label_window_crosses_segment"]
+
+
+def test_held_position_that_still_crosses_a_segment_blocks_the_report(tmp_path, monkeypatch):
     import json
     from types import SimpleNamespace
 
     from experiments import run_backtest
     from experiments.backtest.local_execution import PositionCrossesTrainingSegment
 
-    cfg = config(max_holding_days=2 if held else 1)
-    prices = bars([SIGNAL, FLAT, FLAT], code="000700")
-    prices["SegmentId"] = ["first", "first", "second"]
+    # The label window (days 1-2) ends inside the first segment, but the stop is locked at the
+    # lower limit on day 2, so the sale is deferred and the position meets the break on day 3.
+    cfg = config(max_holding_days=2)
+    prices = bars([SIGNAL, FLAT, (70.7, 70.7, 70.7, 70.7), FLAT], code="000700")
+    prices["SegmentId"] = ["first", "first", "first", "second"]
     entries = signals(prices, [(1, "000700")])
-    if not held:
-        result = simulate(cfg, entries, prices)
-        assert result.events.side.tolist() == ["buy", "sell"]
-        assert result.events.iloc[-1].date.normalize() == prices.Date.iloc[1]
-        entries.iloc[1, 0] = False
-        assert simulate(cfg, entries, prices).events.empty
-        return
-
     predictions = prices[["Date", "Code"]].copy()
     monkeypatch.setattr(run_backtest, "SwingStrategy", lambda config: SimpleNamespace(
         generate_signals=lambda *_: entries))
-    with pytest.raises(PositionCrossesTrainingSegment, match="000700 2024-01-04: held position"):
+    with pytest.raises(PositionCrossesTrainingSegment, match="000700 2024-01-05: held position"):
         run_backtest._run_local_period(cfg, predictions, prices, tmp_path)
     error = json.loads((tmp_path / "execution_error.json").read_text())
     assert (error["entry_segment"], error["new_segment"]) == ("first", "second")
