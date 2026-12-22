@@ -45,3 +45,5 @@ next-env.d.ts
 *.tmp.mjs
 supabase/.temp/
 public/chart-local-preview.json
+# 2026-12-22 캡처 불러오기 제거 전 빌드가 받던 글자 읽기 도구(약 55MB). 로컬에 남은 사본이 커밋되지 않게 둔다
+/public/ocr/
