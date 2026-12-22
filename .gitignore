@@ -103,6 +103,10 @@ backend/analysis/chart/notebooks/
 backend/analysis/chart/experiments/configs/*
 !backend/analysis/chart/experiments/configs/qlib_2022_2025_h5.yaml
 !backend/analysis/chart/experiments/configs/qlib_2022_2025_h20.yaml
+!backend/analysis/chart/experiments/configs/qlib_2016_2025_h5_flow.yaml
+!backend/analysis/chart/experiments/configs/qlib_2016_2025_h20_flow.yaml
+!backend/analysis/chart/experiments/configs/qlib_2016_2025_r3_h5_flow.yaml
+!backend/analysis/chart/experiments/configs/qlib_2016_2025_r3_h20_flow.yaml
 !backend/analysis/chart/experiments/configs/
 !backend/analysis/chart/experiments/configs/base.yaml
 !backend/analysis/chart/experiments/configs/holdout_2025_h5.yaml
