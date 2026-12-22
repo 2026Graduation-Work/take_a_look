@@ -77,6 +77,17 @@ python -m experiments.dataset.next_chunk --final    # 모든 해가 끝난 뒤 2
 - 강제 종료(전원 차단과 같은 상황) 뒤 같은 명령으로 이어지는 것을 2025 조각에서 확인했다. 2025 조각은 세 번의 실행(예산 소진 1번, 일부러 강제 종료 1번 포함)에 걸쳐 약 1시간이 걸렸고 KIND 캐시 파일은 약 2,300개다.
 - `--final`의 합친 데이터셋은 아래 4절의 `--config`와 `--root`를 `chunks/configs/kospi_2016_2025.yaml`과 `chunks/datasets/qlib_kospi_2016_2025`로 바꿔 전처리한다.
 
+### 3-2. 2016~2025 전 과정 한 번에 실행
+
+`run_full_retrain.sh`는 3-1의 조각 수집을 끝날 때까지 반복하고, 합치기·전처리·독립 검증과 수급 포함 H5/H20(`qlib_2016_2025_h{5,20}_flow.yaml`, 3년 학습 창을 1년씩 이동해 2019~2025 평가)을 이어서 실행한다. KIND 예산 소진은 1분 뒤, 서빙 시간은 10분 뒤 이어 받고, KIND 403·429와 KRX 인증 실패는 종료 코드 75로 멈춘다. 같은 명령을 다시 실행하면 검증된 캐시를 재사용한다.
+
+`run_full_retrain_autofix.sh`는 이 스크립트를 감독한다. 실패하면 `claude -p`가 로그를 진단해 코드 결함만 고치고(최대 3회) 다시 실행한다. 검사 완화·설정 변경·데이터 수정은 금지하고, 사람 판단이 필요한 오류에서는 멈춘다. 수정은 커밋하지 않으며 보고서와 diff를 `workspace/experiments/retraining/qlib_2016_2025/autofix/`에 남긴다.
+
+```bash
+bash experiments/run_full_retrain.sh --dry-run
+bash experiments/run_full_retrain_autofix.sh
+```
+
 ## 4. 전처리와 독립 가격 검증
 
 ```bash
