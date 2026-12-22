@@ -45,4 +45,3 @@ next-env.d.ts
 *.tmp.mjs
 supabase/.temp/
 public/chart-local-preview.json
-/public/ocr/

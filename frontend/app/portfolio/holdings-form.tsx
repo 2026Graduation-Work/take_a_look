@@ -3,9 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { loadStockCatalog } from "@/lib/stock-catalog";
 import GainText from "../components/gain-text";
-import ScreenshotImport from "./screenshot-import";
 import { useStockOptions, type StockOption } from "./use-stock-options";
-import { groupDigits, mergeImported, numberDraft, parseWholeNumber, PRICE_DIGITS, QUANTITY_DIGITS } from "@/lib/holdings-rules";
+import { groupDigits, numberDraft, parseWholeNumber, PRICE_DIGITS, QUANTITY_DIGITS } from "@/lib/holdings-rules";
 import type { SavedHolding } from "@/lib/save-holdings";
 
 const field =
@@ -81,62 +80,48 @@ export default function HoldingsForm({
 
   return (
     <div className="flex flex-col gap-6">
-      <ScreenshotImport
-        catalog={catalog}
-        onAdd={(imported) => {
-          const merged = mergeImported(rows, imported);
-          onRowsChange(merged.rows);
-          dropTexts(imported.map(({ code }) => code));
-          return merged.replaced;
-        }}
-        leading={
-          <label className="flex flex-col gap-2">
-            <span className="text-xs text-muted">종목 검색</span>
-            <input
-              list="holding-stock-catalog"
-              value={keyword}
-              onChange={(event) => {
-                selectionVersion.current += 1;
-                setSelecting(false);
-                setSearchError("");
-                setKeyword(event.target.value);
-                // 후보 목록에서 고르면 inputType이 없거나 insertReplacementText다(키보드 입력과 구분)
-                const type = (event.nativeEvent as InputEvent).inputType;
-                if ((!type || type === "insertReplacementText") && options.some((item) => item.name === event.target.value || item.code === event.target.value)) void pick(event.target.value);
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter") return;
-                event.preventDefault();
-                void pick(keyword);
-              }}
-              placeholder="종목명 또는 코드"
-              className={field.replace("bg-field", "bg-surface")}
-            />
-            <datalist id="holding-stock-catalog">
-              {options.map((item) => (
-                <option key={item.code} value={item.name}>
-                  {item.code}
-                </option>
-              ))}
-            </datalist>
-            {selecting && <span role="status" className="text-xs text-muted">종목 목록을 불러오는 중이에요.</span>}
-            {searchError && <span role="alert" className="text-xs text-danger">{searchError}</span>}
-          </label>
-        }
-      >
-        {/* 첫 실행은 읽는 도구 24.9MB를 받아 43초~2분 걸린다(2026-10-20 실측) */}
-        <div className="flex flex-col gap-1 px-1 text-xs text-muted">
-          <p className="m-0">평균 매입가를 넣으면 산 가격보다 몇 % 오르거나 내렸는지 보여요. 몰라도 괜찮아요.</p>
-          <p className="m-0">캡처는 이 기기 안에서만 읽고 어디에도 보내지 않아요. 처음 한 번은 1분쯤 걸려요.</p>
-        </div>
-      </ScreenshotImport>
+      <section aria-label="종목 넣기" className="flex flex-col gap-3">
+        <label className="flex flex-col gap-2">
+          <span className="text-xs text-muted">종목 검색</span>
+          <input
+            list="holding-stock-catalog"
+            value={keyword}
+            onChange={(event) => {
+              selectionVersion.current += 1;
+              setSelecting(false);
+              setSearchError("");
+              setKeyword(event.target.value);
+              // 후보 목록에서 고르면 inputType이 없거나 insertReplacementText다(키보드 입력과 구분)
+              const type = (event.nativeEvent as InputEvent).inputType;
+              if ((!type || type === "insertReplacementText") && options.some((item) => item.name === event.target.value || item.code === event.target.value)) void pick(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              void pick(keyword);
+            }}
+            placeholder="종목명 또는 코드"
+            className={field.replace("bg-field", "bg-surface")}
+          />
+          <datalist id="holding-stock-catalog">
+            {options.map((item) => (
+              <option key={item.code} value={item.name}>
+                {item.code}
+              </option>
+            ))}
+          </datalist>
+          {selecting && <span role="status" className="text-xs text-muted">종목 목록을 불러오는 중이에요.</span>}
+          {searchError && <span role="alert" className="text-xs text-danger">{searchError}</span>}
+        </label>
+        <p className="m-0 px-1 text-xs text-muted">평균 매입가를 넣으면 산 가격보다 몇 % 오르거나 내렸는지 보여요. 몰라도 괜찮아요.</p>
+      </section>
 
       <section aria-labelledby="holding-list-title" className="flex flex-col gap-2">
         <h2 id="holding-list-title" className="m-0 px-1 text-base font-semibold">
           넣은 종목 {rows.length}개
         </h2>
         {rows.length === 0 ? (
-          <p className="m-0 px-1 text-sm text-muted">아직 넣은 종목이 없어요. 위에서 검색하거나 캡처를 불러오세요.</p>
+          <p className="m-0 px-1 text-sm text-muted">아직 넣은 종목이 없어요. 위에서 종목을 검색해 넣어 주세요.</p>
         ) : (
           <div className="surface flex flex-col gap-2 py-2">
             <div aria-hidden className="hidden grid-cols-[1.4fr_1fr_1fr_4rem] gap-3 px-5 pt-2 text-2xs text-muted sm:grid">

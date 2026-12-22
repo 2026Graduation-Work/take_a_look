@@ -52,10 +52,7 @@ export default function PrivacyPage() {
             </p>
           </Section>
 
-          <Section id="capture" title="캡처 사진과 데모">
-            <p className="m-0 text-sm text-body">
-              보유 종목 화면 캡처는 이 기기의 브라우저 안에서만 읽고 어디에도 보내지 않아요. 사진과 읽은 글자는 저장하지 않고, 확인한 종목과 수량만 내가 저장을 누를 때 저장돼요.
-            </p>
+          <Section id="demo" title="데모">
             <p className="m-0 text-sm text-body">
               데모로 둘러볼 때 넣은 설문 결과, 보유 종목, 관심 종목과 메모는 이 브라우저에만 저장되고 서버로 보내지 않아요. 데모에서 로그아웃하면 성향 진단 결과, 보유 종목, 관심 종목, 판단 메모를 이 브라우저에서 모두 지워요.
             </p>
@@ -118,7 +115,7 @@ export default function PrivacyPage() {
             <p className="m-0 text-sm text-body">열람, 정정, 삭제, 처리 정지를 요청하면 지체 없이 처리하고 결과를 알려 드려요.</p>
             <p className="m-0 text-sm text-body">처리방침을 바꾸면 시행일을 고치고 이 화면에 알려요.</p>
             <p className="m-0 text-sm text-body">
-              변경 이력: 2026년 12월 6일 Supabase 계약 회사 이름과 국가, 두 회사의 연락처와 이용 목적, 서버 처리 위치를 바로잡았어요. 모으는 정보와 쓰는 곳은 그대로예요. 이전 판은 2026년 11월 28일, 그 전 판은 2026년 10월 26일 시행이에요.
+              변경 이력: 2026년 12월 22일 보유 종목 화면 캡처를 읽는 기능을 없애 캡처 사진 항목을 뺐어요. 모으는 정보와 쓰는 곳은 그대로예요. 2026년 12월 6일 판은 Supabase 계약 회사 이름과 국가, 두 회사의 연락처와 이용 목적, 서버 처리 위치를 바로잡았어요. 그 전 판은 2026년 11월 28일, 2026년 10월 26일 시행이에요.
             </p>
           </Section>
         </article>
