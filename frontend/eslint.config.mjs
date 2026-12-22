@@ -13,7 +13,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "playwright-report/**",
     "test-results/**",
-    "public/ocr/**",
+    "public/ocr/**", // 캡처 불러오기 제거 전 로컬에 받은 도구 사본(.gitignore 참고)
   ]),
 ]);
 

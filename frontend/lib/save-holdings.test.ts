@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { costBasis, digitsOnly, mergeImported, numberDraft, gainRatio, isValidHolding, parseSavedHoldings, parseWholeNumber, type SavedHolding } from "./holdings-rules.ts";
+import { costBasis, digitsOnly, numberDraft, gainRatio, isValidHolding, parseSavedHoldings, parseWholeNumber, type SavedHolding } from "./holdings-rules.ts";
 
 const ok: SavedHolding = { code: "005930", name: "삼성전자", quantity: 15, avgBuyPrice: 71_200 };
 
@@ -80,17 +80,4 @@ test("잘못된 숫자 입력은 보존하고 자릿수 초과와 안전하지 �
   assert.equal(isValidHolding({ ...ok, quantity: 1_000_000_000 }), false);
   assert.equal(isValidHolding({ ...ok, avgBuyPrice: 1_000_000_000_000 }), false);
   assert.equal(isValidHolding({ ...ok, avgBuyPrice: Number.MAX_SAFE_INTEGER + 1 }), false);
-});
-
-test("스크린샷에서 읽은 목록 합치기: 이미 있는 종목은 새 값으로 바꾸고 이름을 알려 준다", () => {
-  const rows: SavedHolding[] = [
-    { code: "005930", name: "삼성전자", quantity: 10, avgBuyPrice: null },
-    { code: "035720", name: "카카오", quantity: 3, avgBuyPrice: 50000 },
-  ];
-  const result = mergeImported(rows, [
-    { code: "005930", name: "삼성전자", quantity: 37, avgBuyPrice: 71200 },
-    { code: "000660", name: "SK하이닉스", quantity: 5, avgBuyPrice: 182500 },
-  ]);
-  assert.deepEqual(result.replaced, ["삼성전자"]);
-  assert.deepEqual(result.rows.map(({ code, quantity }) => [code, quantity]), [["005930", 37], ["035720", 3], ["000660", 5]]);
 });

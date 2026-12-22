@@ -84,10 +84,3 @@ export function gainRatio(avgBuyPrice: number | null, close: number | undefined)
   if (!avgBuyPrice || avgBuyPrice <= 0 || close === undefined || !(close > 0)) return null;
   return close / avgBuyPrice - 1;
 }
-
-export function mergeImported(rows: SavedHolding[], imported: SavedHolding[]): { rows: SavedHolding[]; replaced: string[] } {
-  const incoming = new Map(imported.map((row) => [row.code, row]));
-  const replaced = rows.filter((row) => incoming.has(row.code)).map((row) => row.name);
-  const kept = rows.map((row) => incoming.get(row.code) ?? row);
-  return { rows: [...kept, ...imported.filter((row) => !rows.some(({ code }) => code === row.code))], replaced };
-}

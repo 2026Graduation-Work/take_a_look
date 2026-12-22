@@ -6,8 +6,6 @@
   "scripts": {
     "dev": "next dev",
     "lab": "BACKTEST_LAB_ENABLED=1 next dev -H 127.0.0.1",
-    "predev": "node scripts/fetch-ocr-assets.mjs --soft",
-    "prebuild": "node scripts/fetch-ocr-assets.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
