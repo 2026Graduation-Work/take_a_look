@@ -22,12 +22,20 @@ from .flows import collect_flows
 from .hashing import canonical_hash, sha256_file
 from .inference import infer_batch
 from .pack import config_path, feature_cache_key, load_pack
-from .prices import HISTORY_SIZE, fetch_prices, price_snapshot
+from .prices import (
+    HISTORY_SIZE,
+    PRICE_BASIS_INCONSISTENT,
+    PriceBasisError,
+    fetch_prices,
+    merge_price_history,
+    price_snapshot,
+)
 from .progress import report
 from .snapshot import build_snapshot, unavailable_snapshot
 from .storage import SupabaseStore
 
 KST = ZoneInfo("Asia/Seoul")
+PRICE_REBASE_PENDING = "price_rebase_pending"
 VERIFIED_PRICE_FROM = "event_basis_verified_from"
 
 
@@ -125,7 +133,9 @@ def collect(as_of, store, *, pack, golden_sha256, replay=False, code=None, histo
                 if pd.isna(listing):
                     raise ValueError(f"Verified listing interval absent for {code}")
                 listing_sessions = sessions[sessions >= listing]
-                previous = None if historical_test else store.load_price_history(code)
+                stored_history = None if historical_test else store.load_price_history(code)
+                pending = stored_history is not None and stored_history.attrs.get(PRICE_REBASE_PENDING) is True
+                previous = stored_history
                 if previous is not None:
                     previous = previous.loc[pd.to_datetime(previous.Date).ge(listing)].copy()
                     if previous.empty:
@@ -133,33 +143,52 @@ def collect(as_of, store, *, pack, golden_sha256, replay=False, code=None, histo
                 first = max(pd.Timestamp(start), listing).date().isoformat()
                 request_start = first if previous is None else max(pd.Timestamp(recent_start), listing).date().isoformat()
                 fresh = _retry_fetch(code, request_start, as_of)
-                basis_from = fresh.Date.min()
+                if fresh.empty or fresh.Date.max().date().isoformat() != as_of:
+                    unavailable[code] = "price_not_confirmed_for_session"
+                    continue
+                ratio, basis_from = None, fresh.Date.min()
                 if previous is not None:
                     previous = previous.loc[pd.to_datetime(previous.Date).le(pd.Timestamp(as_of))]
                     stored_bound = pd.to_datetime(previous.attrs.pop(VERIFIED_PRICE_FROM, None), errors="coerce")
-                    if pd.notna(stored_bound):
+                    try:
+                        merged, ratio = merge_price_history(previous, fresh)
+                    except PriceBasisError as exc:
+                        unavailable[code] = PRICE_BASIS_INCONSISTENT
+                        report("price_adjustment_basis", code=code, status="unavailable",
+                               reason=PRICE_BASIS_INCONSISTENT, detail=str(exc))
+                        continue
+                    # A rescaled prefix is not the verified event basis; keep the old bound only when closes still match.
+                    if ratio is None and pd.notna(stored_bound):
                         old_close = previous.set_index("Date").Close
                         new_close = fresh.set_index("Date").Close
                         overlap = old_close.index.intersection(new_close.index)
                         if not overlap.empty and old_close.loc[overlap].astype(float).eq(new_close.loc[overlap]).all():
                             basis_from = min(stored_bound, basis_from)
-                    fresh = pd.concat([previous, fresh], ignore_index=True).drop_duplicates("Date", keep="last")
+                    fresh = merged
                 fresh = fresh.sort_values("Date").reset_index(drop=True)
-                if fresh.Date.max().date().isoformat() != as_of:
-                    unavailable[code] = "price_not_confirmed_for_session"
-                    continue
-                # Requery the entire feature window: adjusted past prices can change.
-                store.upsert_prices(code, fresh.loc[pd.to_datetime(fresh.Date).ge(pd.Timestamp(recent_start))])
+                full_upsert = ratio is not None or pending
+                if full_upsert and not pending:
+                    # A partial DB write needs a full retry even if the provider returns to the stored basis.
+                    pending_history = stored_history.copy(deep=False)
+                    pending_history.attrs[PRICE_REBASE_PENDING] = True
+                    store.save_price_history(code, pending_history)
+                prices = fresh if full_upsert else fresh.loc[fresh.Date.ge(pd.Timestamp(recent_start))]
+                store.upsert_prices(code, prices)
                 raw = fresh
                 raw["Code"] = code
                 raw = raw.drop(columns=[c for c in raw if c.startswith(("Individual_", "Institution_", "Foreign_"))], errors="ignore")
                 if not flow.empty:
                     raw = raw.merge(flow.loc[flow.Code.eq(code)].drop(columns="Code"),
                                     on="Date", how="left", validate="one_to_one")
+                raw.attrs.pop(PRICE_REBASE_PENDING, None)
                 if not historical_test:
-                    stored_history = raw.copy(deep=False)
-                    stored_history.attrs[VERIFIED_PRICE_FROM] = basis_from.date().isoformat()
-                    store.save_price_history(code, stored_history)
+                    stored = raw.copy(deep=False)
+                    stored.attrs[VERIFIED_PRICE_FROM] = basis_from.date().isoformat()
+                    store.save_price_history(code, stored)
+                if full_upsert:
+                    report("price_adjustment_basis", code=code, status="rebased", ratio=ratio if ratio is not None else 1.,
+                           upsert_rows=len(prices), upsert_requests=(len(prices) + 499) // 500)
+            raw = raw.sort_values("Date").reset_index(drop=True)
             if raw.empty or raw.Date.max().date().isoformat() != as_of:
                 unavailable[code] = "price_not_confirmed_for_session"
                 continue
