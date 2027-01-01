@@ -1,6 +1,6 @@
 -r ../shared/requirements.txt
 pyqlib==0.9.7
-scikit-learn>=1.9.1
+scikit-learn>=1.10.0
 lightgbm>=4.7.0
 vectorbt>=0.28.5
 matplotlib>=3.11.2
